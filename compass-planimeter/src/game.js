@@ -200,7 +200,8 @@
       });
     }
 
-    for (let i = 0; i < 6; i++) {
+    const nodeCount = state.level > 1 ? 10 : 6;
+    for (let i = 0; i < nodeCount; i++) {
       state.nodes.push({
         x: pad + Math.random() * w,
         y: pad + Math.random() * h,
@@ -300,7 +301,27 @@
     ui.turn.textContent = String(state.turn);
   }
 
+  function advanceToNextLevel() {
+    state.level += 1;
+    state.exitUnlocked = false;
+    state.objectiveIndex = 0;
+    state.levelObjectives = [4.5, 6.5, 8.0, 5.5];
+    state.levelTargetCells = state.levelObjectives[0];
+    state.climate.duration = 9;
+    state.climate.timer = 9;
+    state.ink = state.maxInk;
+    state.polygons = [];
+    state.currentPath = [];
+    generateMap();
+    syncHUD();
+    showToast(`Level ${state.level}: Shifting Declination Storms & Rapid Thermal Cycles!`, 3.5);
+  }
+
   function closeCurrentLoop() {
+    if (state.exitUnlocked) {
+      advanceToNextLevel();
+      return;
+    }
     if (state.status !== 'playing') return;
     if (state.currentPath.length < 3) {
       showToast('Plot at least 3 vertices to close a loop.');
@@ -386,11 +407,11 @@
     state.objectiveIndex += 1;
     if (state.objectiveIndex >= state.levelObjectives.length) {
       state.exitUnlocked = true;
-      showToast('All 3 objectives complete! Harbor Exit unlocked — click Reset or Space for Level 2.', 4.0);
+      showToast(`All ${state.levelObjectives.length} objectives complete! Press Space or Close Loop for Level ${state.level + 1}.`, 4.0);
     } else {
       state.levelTargetCells = state.levelObjectives[state.objectiveIndex];
       showToast(
-        `Objective ${state.objectiveIndex}/3 complete (+${totalGain} pts)! Next target: ${state.levelTargetCells.toFixed(1)} cells.`
+        `Objective ${state.objectiveIndex}/${state.levelObjectives.length} complete (+${totalGain} pts)! Next target: ${state.levelTargetCells.toFixed(1)} cells.`
       );
     }
 
