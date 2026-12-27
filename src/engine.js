@@ -500,10 +500,31 @@
         ctx.fill();
 
         if (hs.detected) {
-          ctx.strokeStyle = "rgba(79, 246, 255, 0.85)";
+          ctx.strokeStyle = "rgba(79, 246, 255, 0.9)";
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.arc(hs.x, hs.y, hs.radius + 3, 0, Math.PI * 2);
+          ctx.arc(hs.x, hs.y, hs.radius + 4, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Permanent mapped diamond reticle & label
+          ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
+          ctx.font = "600 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`MAPPED ${hs.intensity.toFixed(1)}W`, hs.x, hs.y - hs.radius - 8);
+        } else {
+          // Circular scanning progress indicator
+          const startAngle = -Math.PI / 2;
+          const endAngle = startAngle + Math.PI * 2 * hs.reveal;
+          ctx.strokeStyle = "rgba(255, 156, 56, 0.25)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(hs.x, hs.y, hs.radius + 5, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = CONFIG.COLORS.PLAYER_FILL;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(hs.x, hs.y, hs.radius + 5, startAngle, endAngle);
           ctx.stroke();
         }
       }
@@ -579,6 +600,9 @@
     }
 
     function renderHUD() {
+      const mappedCount = state.heatSources.filter((hs) => hs.detected).length;
+      const totalCount = state.heatSources.length;
+
       ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
       ctx.font = "600 14px system-ui, sans-serif";
       ctx.textAlign = "left";
@@ -588,7 +612,11 @@
         28
       );
       ctx.fillStyle = CONFIG.COLORS.HUD_MUTED;
-      ctx.fillText(`SCORE: ${state.score}`, 20, 48);
+      ctx.fillText(
+        `SCORE: ${state.score}  •  MAPPED: ${mappedCount} / ${totalCount}`,
+        20,
+        48
+      );
 
       if (state.status === "TITLE") {
         ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
