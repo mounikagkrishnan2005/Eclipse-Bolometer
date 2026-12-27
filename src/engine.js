@@ -107,46 +107,137 @@
     }
 
     function renderSky() {
-      const grad = ctx.createLinearGradient(0, 0, 0, CONFIG.VIRTUAL_HEIGHT);
+      const w = CONFIG.VIRTUAL_WIDTH;
+      const h = CONFIG.VIRTUAL_HEIGHT;
+
+      // Deep night sky visible through the observatory dome slit
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, CONFIG.COLORS.SKY_TOP);
+      grad.addColorStop(0.55, CONFIG.COLORS.SKY_MID);
       grad.addColorStop(1, CONFIG.COLORS.SKY_BOTTOM);
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
+      ctx.fillRect(0, 0, w, h);
 
-      // Stars
+      // Distant stars
       for (const star of state.stars) {
         const alpha =
-          0.35 + 0.45 * Math.sin(state.elapsedTime * 2 + star.twinkleOffset);
-        ctx.fillStyle = `rgba(230, 236, 255, ${alpha.toFixed(2)})`;
+          0.35 + 0.5 * Math.sin(state.elapsedTime * 2 + star.twinkleOffset);
+        ctx.fillStyle = `rgba(215, 232, 255, ${alpha.toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Eclipse sun & moon
-      const cx = CONFIG.VIRTUAL_WIDTH * 0.78;
-      const cy = 115;
-      const r = 42;
-      const corona = ctx.createRadialGradient(cx, cy, r * 0.85, cx, cy, r * 2.1);
-      corona.addColorStop(0, "rgba(255, 179, 71, 0.55)");
-      corona.addColorStop(1, "rgba(255, 179, 71, 0)");
+      // Eclipse sun & corona
+      const cx = w * 0.66;
+      const cy = 108;
+      const r = 38;
+      const corona = ctx.createRadialGradient(cx, cy, r * 0.85, cx, cy, r * 2.4);
+      corona.addColorStop(0, "rgba(255, 156, 56, 0.65)");
+      corona.addColorStop(0.45, "rgba(138, 79, 255, 0.22)");
+      corona.addColorStop(1, "rgba(255, 156, 56, 0)");
       ctx.fillStyle = corona;
       ctx.beginPath();
-      ctx.arc(cx, cy, r * 2.1, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r * 2.4, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = CONFIG.COLORS.ECLIPSE_CORE;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.strokeStyle = "rgba(255, 156, 56, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    function renderObservatoryBackground() {
+      const w = CONFIG.VIRTUAL_WIDTH;
+      const h = CONFIG.VIRTUAL_HEIGHT;
+
+      // Dome-shaped ceiling framing the night sky
+      ctx.fillStyle = CONFIG.COLORS.DOME_OUTER;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, 255);
+      ctx.quadraticCurveTo(w * 0.5, 40, 0, 255);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner dome arch ribs
+      ctx.strokeStyle = CONFIG.COLORS.DOME_RIB;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 255);
+      ctx.quadraticCurveTo(w * 0.5, 40, w, 255);
+      ctx.stroke();
+
+      // Lower chamber walls
+      ctx.fillStyle = CONFIG.COLORS.CHAMBER_WALL;
+      ctx.fillRect(0, 255, 76, h - 255);
+      ctx.fillRect(w - 76, 255, 76, h - 255);
+
+      // Mysterious arched chambers / alcoves in the background
+      const alcoves = [
+        { x: 115, y: 382, w: 64, h: 110, glow: "rgba(79, 246, 255, 0.14)" },
+        { x: 781, y: 382, w: 64, h: 110, glow: "rgba(255, 156, 56, 0.14)" },
+        { x: 448, y: 374, w: 64, h: 118, glow: "rgba(138, 79, 255, 0.18)" },
+      ];
+      for (const a of alcoves) {
+        ctx.fillStyle = CONFIG.COLORS.CHAMBER_ALCOVE;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y + a.h);
+        ctx.lineTo(a.x, a.y + 28);
+        ctx.arc(a.x + a.w / 2, a.y + 28, a.w / 2, Math.PI, 0);
+        ctx.lineTo(a.x + a.w, a.y + a.h);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = a.glow;
+        ctx.fillRect(a.x + 12, a.y + 26, a.w - 24, a.h - 26);
+      }
+
+      // Scientific equipment: main observatory telescope
+      ctx.save();
+      ctx.translate(480, 492);
+      ctx.fillStyle = "#181e36";
+      ctx.fillRect(-28, -56, 56, 56);
+      ctx.rotate(-0.55);
+      ctx.fillStyle = "#2b355c";
+      ctx.fillRect(-14, -145, 28, 120);
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_TRIM;
+      ctx.fillRect(-16, -148, 32, 8);
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+      ctx.fillRect(-10, -140, 20, 4);
+      ctx.restore();
+
+      // Scientific equipment: glowing bolometer console on left floor
+      ctx.fillStyle = "#171d36";
+      ctx.fillRect(265, 448, 54, 44);
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+      ctx.fillRect(273, 456, 22, 10);
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_TRIM;
+      ctx.fillRect(301, 456, 10, 10);
     }
 
     function renderPlatforms() {
       for (const plat of state.platforms) {
         ctx.fillStyle = CONFIG.COLORS.PLATFORM_FILL;
         ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+
+        // Glowing cyan top rail
         ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
-        ctx.fillRect(plat.x, plat.y, plat.width, 4);
+        ctx.fillRect(plat.x, plat.y, plat.width, 3);
+
+        if (plat.kind === "balcony") {
+          // Metallic underside & orange corner accents
+          ctx.fillStyle = "#2e375c";
+          ctx.fillRect(plat.x, plat.y + plat.height - 3, plat.width, 3);
+          ctx.fillStyle = CONFIG.COLORS.PLATFORM_TRIM;
+          ctx.fillRect(plat.x + 4, plat.y + 5, 6, 4);
+          ctx.fillRect(plat.x + plat.width - 10, plat.y + 5, 6, 4);
+        }
       }
     }
 
@@ -203,6 +294,7 @@
 
     function render() {
       renderSky();
+      renderObservatoryBackground();
       renderPlatforms();
       renderPlayer();
       renderHUD();

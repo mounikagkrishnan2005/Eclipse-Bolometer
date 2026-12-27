@@ -24,16 +24,24 @@
         facing: 1,
       },
       platforms: [
-        { x: 0, y: 480, width: 960, height: 60 },
-        { x: 180, y: 380, width: 170, height: 18 },
-        { x: 430, y: 310, width: 180, height: 18 },
-        { x: 690, y: 245, width: 160, height: 18 },
+        // Main observatory floor
+        { x: 0, y: 492, width: 960, height: 48, kind: "floor" },
+        // Left & right lower metallic balconies
+        { x: 40, y: 392, width: 210, height: 16, kind: "balcony" },
+        { x: 710, y: 392, width: 210, height: 16, kind: "balcony" },
+        // Central instrument catwalk
+        { x: 350, y: 328, width: 260, height: 16, kind: "balcony" },
+        // Upper dome observation balconies
+        { x: 110, y: 245, width: 175, height: 14, kind: "balcony" },
+        { x: 675, y: 245, width: 175, height: 14, kind: "balcony" },
+        // High zenith bridge
+        { x: 395, y: 178, width: 170, height: 14, kind: "balcony" },
       ],
-      stars: Array.from({ length: 40 }, (_, i) => ({
-        x: (i * 197) % Eclipsr.CONFIG.VIRTUAL_WIDTH,
-        y: (i * 89) % 320,
-        radius: (i % 3) * 0.6 + 0.8,
-        twinkleOffset: i * 0.7,
+      stars: Array.from({ length: 65 }, (_, i) => ({
+        x: (i * 173 + 29) % Eclipsr.CONFIG.VIRTUAL_WIDTH,
+        y: (i * 71 + 13) % 280,
+        radius: (i % 3) * 0.55 + 0.7,
+        twinkleOffset: i * 0.65,
       })),
     };
   }
