@@ -1,0 +1,1970 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eclipsr Bolometer</title>
+  <style>
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background-color: #070913;
+  color: #e6ecff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+}
+
+.game-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: radial-gradient(circle at 50% 30%, #151a33 0%, #070913 75%);
+}
+
+.canvas-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+#game-canvas {
+  display: block;
+  background-color: #0b0f1f;
+  border: 1px solid rgba(138, 164, 255, 0.25);
+  border-radius: 8px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 32px rgba(255, 179, 71, 0.08);
+  image-rendering: crisp-edges;
+}
+
+.menu-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 65% 28%, rgba(255, 156, 56, 0.14), rgba(4, 5, 12, 0.72) 60%);
+  pointer-events: auto;
+}
+
+.menu-overlay.hidden,
+.menu-panel.hidden {
+  display: none;
+}
+
+.menu-panel {
+  width: min(420px, 90%);
+  padding: 28px 32px;
+  background: rgba(11, 14, 29, 0.88);
+  border: 1px solid rgba(79, 246, 255, 0.35);
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7), 0 0 28px rgba(79, 246, 255, 0.12);
+  backdrop-filter: blur(6px);
+}
+
+.menu-panel.wide {
+  width: min(580px, 92%);
+  text-align: left;
+}
+
+.menu-subtitle {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: #ff9c38;
+  margin-bottom: 6px;
+}
+
+.menu-title {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #e6ecff;
+  text-shadow: 0 0 18px rgba(79, 246, 255, 0.55), 0 0 34px rgba(255, 156, 56, 0.25);
+  margin-bottom: 22px;
+}
+
+.menu-heading {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #4ff6ff;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-btn {
+  padding: 11px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e6ecff;
+  background: rgba(26, 32, 56, 0.9);
+  border: 1px solid rgba(79, 246, 255, 0.35);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.menu-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #4ff6ff;
+  background: rgba(38, 48, 82, 0.95);
+}
+
+.menu-btn.primary {
+  background: linear-gradient(135deg, rgba(79, 246, 255, 0.22), rgba(255, 156, 56, 0.2));
+  border-color: #4ff6ff;
+}
+
+.menu-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.howto-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #cfd8f6;
+}
+
+.howto-list strong {
+  color: #ff9c38;
+}
+
+.howto-list code {
+  padding: 1px 5px;
+  background: rgba(79, 246, 255, 0.12);
+  border-radius: 4px;
+  color: #4ff6ff;
+}
+
+.mute-btn {
+  position: absolute;
+  bottom: 16px;
+  right: 18px;
+  z-index: 20;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(79, 246, 255, 0.4);
+  background: rgba(11, 14, 29, 0.8);
+  color: #e6ecff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+</style>
+</head>
+<body>
+  <main class="game-shell">
+    <div class="canvas-frame">
+      <canvas id="game-canvas" aria-label="Eclipsr Bolometer 2D Platformer"></canvas>
+      <button id="btn-mute" class="mute-btn" title="Toggle Audio (M)">ðŸ”Š</button>
+
+      <div id="menu-overlay" class="menu-overlay">
+        <div id="menu-main" class="menu-panel">
+          <p class="menu-subtitle">OBSERVATORY THERMAL SURVEY</p>
+          <h1 class="menu-title">ECLIPSE BOLOMETER</h1>
+          <div class="menu-actions">
+            <button id="btn-play" class="menu-btn primary">Play Game</button>
+            <button id="btn-levels" class="menu-btn">Level Select</button>
+            <button id="btn-howto" class="menu-btn">How to Play</button>
+          </div>
+        </div>
+
+        <div id="menu-levels" class="menu-panel hidden">
+          <h2 class="menu-heading">SELECT CHAMBER</h2>
+          <div class="menu-actions">
+            <button id="btn-lvl-1" class="menu-btn primary">Level 1: Tutorial Chamber</button>
+            <button id="btn-lvl-2" class="menu-btn">Level 2: Moving Penumbra Chamber</button>
+            <button id="btn-levels-back" class="menu-btn subtle">Back</button>
+          </div>
+        </div>
+
+        <div id="menu-howto" class="menu-panel wide hidden">
+          <h2 class="menu-heading">HOW TO PLAY</h2>
+          <ul class="howto-list">
+            <li><strong>Keyboard Controls:</strong> Move with <code>A / D</code> or <code>Arrow Keys</code>, jump with <code>Space / W / Up</code>, pause with <code>P / Esc</code>, and restart with <code>R</code>.</li>
+            <li><strong>Mouse Aiming &amp; Scanning:</strong> Aim the bolometer with your mouse, hold <code>Left Click</code> to scan, and adjust range with <code>Mouse Wheel</code> or <code>Q / E</code>.</li>
+            <li><strong>Thermal Mapping:</strong> Hold the beam over hidden heat sources to reveal and map them, unlocking the Observatory Exit.</li>
+            <li><strong>Unstable Floor Tiles:</strong> Cracked tiles trigger a 2-second countdown when stepped on before collapsing.</li>
+            <li><strong>Moving Solar Penumbras:</strong> Sweeping <em>Penumbra</em> zones boost scan speed, while dark <em>Umbra</em> zones dampen detection.</li>
+          </ul>
+          <div class="menu-actions">
+            <button id="btn-howto-back" class="menu-btn primary">Back</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="status-overlay" class="menu-overlay hidden">
+        <div class="menu-panel">
+          <p id="status-subtitle" class="menu-subtitle">CHAMBER STATUS</p>
+          <h2 id="status-title" class="menu-title">LEVEL COMPLETE</h2>
+          <p id="status-message" class="howto-list" style="text-align: center;"></p>
+          <div class="menu-actions">
+            <button id="btn-next-level" class="menu-btn primary">Next Level</button>
+            <button id="btn-restart-level" class="menu-btn">Restart (R)</button>
+            <button id="btn-main-menu" class="menu-btn">Main Menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+<script>
+// === src/config.js ===
+(function (global) {
+  "use strict";
+
+  const Eclipsr = (global.Eclipsr = global.Eclipsr || {});
+
+  Eclipsr.CONFIG = Object.freeze({
+    TITLE: "ECLIPSR BOLOMETER",
+    VIRTUAL_WIDTH: 960,
+    VIRTUAL_HEIGHT: 540,
+    ASPECT_RATIO: 16 / 9,
+    MAX_DELTA_SEC: 0.05,
+    GRAVITY: 1650,
+    PLAYER: {
+      WIDTH: 28,
+      HEIGHT: 42,
+      MOVE_SPEED: 310,
+      ACCEL: 2200,
+      AIR_ACCEL: 1500,
+      FRICTION: 2400,
+      AIR_DRAG: 900,
+      JUMP_VELOCITY: -620,
+      MAX_FALL_SPEED: 900,
+      COYOTE_TIME: 0.1,
+      JUMP_BUFFER: 0.1,
+    },
+    COLORS: {
+      SKY_TOP: "#04050c",
+      SKY_MID: "#0d0b21",
+      SKY_BOTTOM: "#1b1438",
+      DOME_OUTER: "#0b0e1d",
+      DOME_INNER: "#141830",
+      DOME_RIB: "#252b4d",
+      CHAMBER_WALL: "#0e1024",
+      CHAMBER_ALCOVE: "#070814",
+      ECLIPSE_CORONA: "#ff9c38",
+      ECLIPSE_CORE: "#04050c",
+      PLATFORM_FILL: "#1a2038",
+      PLATFORM_TOP: "#4ff6ff",
+      PLATFORM_TRIM: "#ff9c38",
+      PLAYER_FILL: "#4ff6ff",
+      PLAYER_ACCENT: "#ff9c38",
+      HUD_TEXT: "#e6ecff",
+      HUD_MUTED: "#98a2d6",
+    },
+  });
+})(window);
+
+// === src/audio.js ===
+(function (global) {
+  "use strict";
+
+  const Eclipsr = (global.Eclipsr = global.Eclipsr || {});
+
+  let ctx = null;
+  let masterGain = null;
+  let muted = false;
+  let ambientStarted = false;
+  let scanOsc = null;
+  let scanGain = null;
+
+  function ensureContext() {
+    if (!ctx) {
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return null;
+      ctx = new AudioCtx();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = muted ? 0 : 0.35;
+      masterGain.connect(ctx.destination);
+    }
+    if (ctx.state === "suspended") {
+      ctx.resume();
+    }
+    if (!ambientStarted) {
+      startAmbient();
+    }
+    return ctx;
+  }
+
+  function startAmbient() {
+    if (!ctx || ambientStarted) return;
+    ambientStarted = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 260;
+
+    const ambGain = ctx.createGain();
+    ambGain.gain.value = 0.08;
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = "sine";
+    osc1.frequency.value = 55;
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = "triangle";
+    osc2.frequency.value = 82.5;
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(ambGain);
+    ambGain.connect(masterGain);
+
+    osc1.start();
+    osc2.start();
+  }
+
+  function playTone(freq, endFreq, duration, type = "sine", volume = 0.2) {
+    const c = ensureContext();
+    if (!c || muted) return;
+
+    const now = c.currentTime;
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    }
+
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  function playJump() {
+    playTone(220, 480, 0.14, "triangle", 0.18);
+  }
+
+  function playLand() {
+    playTone(130, 65, 0.08, "sine", 0.16);
+  }
+
+  function playDetect() {
+    playTone(523.25, 783.99, 0.16, "sine", 0.22);
+    setTimeout(() => playTone(783.99, 1046.5, 0.22, "sine", 0.2), 90);
+  }
+
+  function playUnstableWarn() {
+    playTone(340, 280, 0.1, "square", 0.09);
+  }
+
+  function playCollapse() {
+    playTone(140, 42, 0.28, "sawtooth", 0.18);
+  }
+
+  function playLevelComplete() {
+    [440, 554.37, 659.25, 880].forEach((f, i) => {
+      setTimeout(() => playTone(f, f, 0.22, "triangle", 0.2), i * 85);
+    });
+  }
+
+  function playGameOver() {
+    [330, 277.18, 220].forEach((f, i) => {
+      setTimeout(() => playTone(f, f * 0.9, 0.24, "sawtooth", 0.14), i * 110);
+    });
+  }
+
+  function setScanning(active) {
+    const c = ensureContext();
+    if (!c) return;
+
+    if (active && !muted) {
+      if (!scanOsc) {
+        scanOsc = c.createOscillator();
+        scanGain = c.createGain();
+        scanOsc.type = "sine";
+        scanOsc.frequency.value = 185;
+        scanGain.gain.value = 0.05;
+        scanOsc.connect(scanGain);
+        scanGain.connect(masterGain);
+        scanOsc.start();
+      }
+    } else if (scanOsc) {
+      scanOsc.stop();
+      scanOsc.disconnect();
+      scanGain.disconnect();
+      scanOsc = null;
+      scanGain = null;
+    }
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    if (masterGain && ctx) {
+      masterGain.gain.setValueAtTime(muted ? 0 : 0.35, ctx.currentTime);
+    }
+    if (muted) {
+      setScanning(false);
+    }
+    return muted;
+  }
+
+  function isMuted() {
+    return muted;
+  }
+
+  Eclipsr.audio = {
+    ensureContext,
+    playJump,
+    playLand,
+    playDetect,
+    playUnstableWarn,
+    playCollapse,
+    playLevelComplete,
+    playGameOver,
+    setScanning,
+    toggleMute,
+    isMuted,
+  };
+})(window);
+
+// === src/levels.js ===
+(function (global) {
+  "use strict";
+
+  const Eclipsr = (global.Eclipsr = global.Eclipsr || {});
+
+  let unlockedLevel = 1;
+
+  const LEVELS = {
+    1: {
+      name: "Tutorial Chamber",
+      objective: "Map all 3 hidden heat sources to unlock the Exit",
+      playerSpawn: { x: 90, y: 430 },
+      exit: { x: 868, y: 422, width: 44, height: 70 },
+      createPlatforms: () => [
+        { x: 0, y: 492, width: 460, height: 48, kind: "floor" },
+        { x: 460, y: 492, width: 80, height: 20, kind: "unstable", triggered: false, timer: 2.0, removed: false },
+        { x: 540, y: 492, width: 80, height: 20, kind: "unstable", triggered: false, timer: 2.0, removed: false },
+        { x: 620, y: 492, width: 340, height: 48, kind: "floor" },
+        { x: 0, y: 255, width: 24, height: 237, kind: "wall" },
+        { x: 936, y: 255, width: 24, height: 237, kind: "wall" },
+        { x: 180, y: 392, width: 200, height: 16, kind: "balcony" },
+        { x: 430, y: 318, width: 220, height: 16, kind: "walkway" },
+        { x: 690, y: 245, width: 190, height: 14, kind: "balcony" },
+      ],
+      createHeatSources: () => [
+        { id: "hs-1", x: 145, y: 445, radius: 14, intensity: 24.5, reveal: 0, detected: false },
+        { id: "hs-2", x: 540, y: 280, radius: 14, intensity: 28.0, reveal: 0, detected: false },
+        { id: "hs-3", x: 785, y: 210, radius: 15, intensity: 31.4, reveal: 0, detected: false },
+      ],
+      createHazards: () => [],
+    },
+    2: {
+      name: "Moving Penumbra Chamber",
+      objective: "Map all 5 hidden heat sources while navigating moving shadows",
+      playerSpawn: { x: 90, y: 430 },
+      exit: { x: 868, y: 422, width: 44, height: 70 },
+      createPlatforms: () => [
+        { x: 0, y: 492, width: 220, height: 48, kind: "floor" },
+        { x: 220, y: 492, width: 75, height: 20, kind: "unstable", triggered: false, timer: 2.0, removed: false },
+        { x: 295, y: 492, width: 75, height: 20, kind: "unstable", triggered: false, timer: 2.0, removed: false },
+        { x: 370, y: 492, width: 210, height: 48, kind: "floor" },
+        { x: 580, y: 492, width: 75, height: 20, kind: "unstable", triggered: false, timer: 2.0, removed: false },
+        { x: 655, y: 492, width: 75, height: 20, kind: "unstable", triggered: false, timer: 2.0, removed: false },
+        { x: 730, y: 492, width: 230, height: 48, kind: "floor" },
+        { x: 0, y: 255, width: 24, height: 237, kind: "wall" },
+        { x: 936, y: 255, width: 24, height: 237, kind: "wall" },
+        { x: 55, y: 392, width: 175, height: 16, kind: "balcony" },
+        { x: 730, y: 392, width: 175, height: 16, kind: "balcony" },
+        { x: 310, y: 332, width: 120, height: 16, kind: "walkway" },
+        { x: 430, y: 332, width: 100, height: 16, kind: "unstable", triggered: false, timer: 2.0, removed: false },
+        { x: 530, y: 332, width: 120, height: 16, kind: "walkway" },
+        { x: 110, y: 245, width: 170, height: 14, kind: "balcony" },
+        { x: 680, y: 245, width: 170, height: 14, kind: "balcony" },
+        { x: 385, y: 176, width: 190, height: 14, kind: "walkway" },
+      ],
+      createHeatSources: () => [
+        { id: "hs-1", x: 140, y: 445, radius: 14, intensity: 24.5, reveal: 0, detected: false },
+        { id: "hs-2", x: 475, y: 445, radius: 14, intensity: 27.0, reveal: 0, detected: false },
+        { id: "hs-3", x: 195, y: 210, radius: 14, intensity: 29.5, reveal: 0, detected: false },
+        { id: "hs-4", x: 765, y: 210, radius: 15, intensity: 31.4, reveal: 0, detected: false },
+        { id: "hs-5", x: 480, y: 140, radius: 16, intensity: 36.8, reveal: 0, detected: false },
+      ],
+      createHazards: () => [
+        {
+          kind: "umbra",
+          x: 40,
+          y: 255,
+          width: 240,
+          height: 237,
+          vx: 38,
+          minX: 0,
+          maxX: 720,
+          scanSpeed: 0.45,
+          sensitivity: 0.5,
+        },
+        {
+          kind: "penumbra",
+          x: 320,
+          y: 120,
+          width: 300,
+          height: 372,
+          vx: -50,
+          minX: 0,
+          maxX: 660,
+          scanSpeed: 1.35,
+          sensitivity: 1.25,
+        },
+      ],
+    },
+  };
+
+  function getLevelConfig(level) {
+    return LEVELS[level] || LEVELS[1];
+  }
+
+  function unlockNextLevel(completedLevel) {
+    if (completedLevel >= unlockedLevel && LEVELS[completedLevel + 1]) {
+      unlockedLevel = completedLevel + 1;
+    }
+    return unlockedLevel;
+  }
+
+  function getUnlockedLevel() {
+    return unlockedLevel;
+  }
+
+  Eclipsr.levels = {
+    getLevelConfig,
+    unlockNextLevel,
+    getUnlockedLevel,
+  };
+})(window);
+
+// === src/state.js ===
+(function (global) {
+  "use strict";
+
+  const Eclipsr = (global.Eclipsr = global.Eclipsr || {});
+
+  function createInitialState(level = 1) {
+    const cfg = Eclipsr.levels.getLevelConfig(level);
+    return {
+      level,
+      levelName: cfg.name,
+      objective: cfg.objective,
+      status: "TITLE", // "TITLE" | "PLAYING" | "PAUSED" | "LEVEL_COMPLETE"
+      elapsedTime: 0,
+      score: 0,
+      tutorialStep: 0,
+      feedbackText: "",
+      feedbackTimer: 0,
+      eclipsePhase: 0.35, // 0..1 solar occlusion
+      bolometer: {
+        reading: 0,
+        maxReading: 100.0,
+        aimAngle: 0,
+        scanning: false,
+        range: 240,
+        minRange: 120,
+        maxRange: 380,
+      },
+      player: {
+        x: cfg.playerSpawn.x,
+        y: cfg.playerSpawn.y,
+        vx: 0,
+        vy: 0,
+        width: Eclipsr.CONFIG.PLAYER.WIDTH,
+        height: Eclipsr.CONFIG.PLAYER.HEIGHT,
+        onGround: false,
+        coyoteTimer: 0,
+        jumpBufferTimer: 0,
+        facing: 1,
+        animState: "idle", // "idle" | "walk" | "jump"
+        animTimer: 0,
+      },
+      platforms: cfg.createPlatforms(),
+      stars: Array.from({ length: 65 }, (_, i) => ({
+        x: (i * 173 + 29) % Eclipsr.CONFIG.VIRTUAL_WIDTH,
+        y: (i * 71 + 13) % 280,
+        radius: (i % 3) * 0.55 + 0.7,
+        twinkleOffset: i * 0.65,
+      })),
+      heatSources: cfg.createHeatSources(),
+      shadowZones: cfg.createHazards(),
+      particles: [],
+      shockwaves: [],
+      exit: {
+        x: cfg.exit.x,
+        y: cfg.exit.y,
+        width: cfg.exit.width,
+        height: cfg.exit.height,
+        unlocked: false,
+      },
+    };
+  }
+
+  Eclipsr.createInitialState = createInitialState;
+})(window);
+
+// === src/input.js ===
+(function (global) {
+  "use strict";
+
+  const Eclipsr = (global.Eclipsr = global.Eclipsr || {});
+
+  const keys = Object.create(null);
+  const justPressed = Object.create(null);
+  const mouse = {
+    x: 480,
+    y: 270,
+    down: false,
+    wheelDelta: 0,
+  };
+
+  function initInput(canvas) {
+    global.addEventListener("keydown", (event) => {
+      const code = event.code;
+      if (
+        code === "Space" ||
+        code === "ArrowUp" ||
+        code === "ArrowDown" ||
+        code === "ArrowLeft" ||
+        code === "ArrowRight"
+      ) {
+        event.preventDefault();
+      }
+      if (!keys[code]) {
+        justPressed[code] = true;
+      }
+      keys[code] = true;
+    });
+
+    global.addEventListener("keyup", (event) => {
+      keys[event.code] = false;
+    });
+
+    global.addEventListener("blur", () => {
+      for (const code of Object.keys(keys)) {
+        keys[code] = false;
+      }
+      mouse.down = false;
+    });
+
+    if (canvas) {
+      const updateMousePos = (event) => {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) {
+          return;
+        }
+        mouse.x =
+          ((event.clientX - rect.left) / rect.width) *
+          Eclipsr.CONFIG.VIRTUAL_WIDTH;
+        mouse.y =
+          ((event.clientY - rect.top) / rect.height) *
+          Eclipsr.CONFIG.VIRTUAL_HEIGHT;
+      };
+
+      canvas.addEventListener("mousemove", updateMousePos);
+      canvas.addEventListener("mousedown", (event) => {
+        if (event.button === 0) {
+          updateMousePos(event);
+          mouse.down = true;
+        }
+      });
+      global.addEventListener("mouseup", (event) => {
+        if (event.button === 0) {
+          mouse.down = false;
+        }
+      });
+      canvas.addEventListener(
+        "wheel",
+        (event) => {
+          event.preventDefault();
+          mouse.wheelDelta += event.deltaY;
+        },
+        { passive: false }
+      );
+    }
+  }
+
+  function isDown(code) {
+    return Boolean(keys[code]);
+  }
+
+  function consumePress(code) {
+    if (justPressed[code]) {
+      justPressed[code] = false;
+      return true;
+    }
+    return false;
+  }
+
+  function clearFramePresses() {
+    for (const code of Object.keys(justPressed)) {
+      justPressed[code] = false;
+    }
+  }
+
+  function consumeWheelDelta() {
+    const delta = mouse.wheelDelta;
+    mouse.wheelDelta = 0;
+    return delta;
+  }
+
+  Eclipsr.input = {
+    init: initInput,
+    isDown,
+    consumePress,
+    clearFramePresses,
+    mouse,
+    consumeWheelDelta,
+  };
+})(window);
+
+// === src/engine.js ===
+(function (global) {
+  "use strict";
+
+  const Eclipsr = (global.Eclipsr = global.Eclipsr || {});
+
+  function createEngine(canvas) {
+    const ctx = canvas.getContext("2d");
+    const { CONFIG, input } = Eclipsr;
+    let state = Eclipsr.createInitialState();
+    let lastTimestamp = 0;
+    let rafId = null;
+
+    function resizeCanvas() {
+      const parent = canvas.parentElement;
+      const maxWidth = parent ? parent.clientWidth : global.innerWidth;
+      const maxHeight = parent ? parent.clientHeight : global.innerHeight;
+
+      let displayWidth = maxWidth;
+      let displayHeight = displayWidth / CONFIG.ASPECT_RATIO;
+
+      if (displayHeight > maxHeight) {
+        displayHeight = maxHeight;
+        displayWidth = displayHeight * CONFIG.ASPECT_RATIO;
+      }
+
+      const dpr = Math.min(global.devicePixelRatio || 1, 2);
+      canvas.style.width = `${Math.floor(displayWidth)}px`;
+      canvas.style.height = `${Math.floor(displayHeight)}px`;
+      canvas.width = Math.floor(CONFIG.VIRTUAL_WIDTH * dpr);
+      canvas.height = Math.floor(CONFIG.VIRTUAL_HEIGHT * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function updatePlayer(dt) {
+      const p = state.player;
+      const cfg = CONFIG.PLAYER;
+      const moveLeft = input.isDown("ArrowLeft") || input.isDown("KeyA");
+      const moveRight = input.isDown("ArrowRight") || input.isDown("KeyD");
+      const jumpHeld =
+        input.isDown("Space") ||
+        input.isDown("ArrowUp") ||
+        input.isDown("KeyW");
+      const jumpPressed =
+        input.consumePress("Space") ||
+        input.consumePress("ArrowUp") ||
+        input.consumePress("KeyW");
+
+      // Horizontal acceleration & friction
+      const dir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+      if (dir !== 0) {
+        p.facing = dir;
+        const accel = p.onGround ? cfg.ACCEL : cfg.AIR_ACCEL;
+        p.vx += dir * accel * dt;
+        if (Math.abs(p.vx) > cfg.MOVE_SPEED) {
+          p.vx = dir * cfg.MOVE_SPEED;
+        }
+      } else {
+        const decel = (p.onGround ? cfg.FRICTION : cfg.AIR_DRAG) * dt;
+        if (Math.abs(p.vx) <= decel) {
+          p.vx = 0;
+        } else {
+          p.vx -= Math.sign(p.vx) * decel;
+        }
+      }
+
+      // Coyote time & jump buffer for beginner-friendly responsiveness
+      p.coyoteTimer = p.onGround ? cfg.COYOTE_TIME : Math.max(0, p.coyoteTimer - dt);
+      p.jumpBufferTimer = jumpPressed
+        ? cfg.JUMP_BUFFER
+        : Math.max(0, p.jumpBufferTimer - dt);
+
+      if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
+        p.vy = cfg.JUMP_VELOCITY;
+        p.onGround = false;
+        p.coyoteTimer = 0;
+        p.jumpBufferTimer = 0;
+        Eclipsr.audio.playJump();
+      }
+
+      // Variable jump height when releasing jump early
+      if (!jumpHeld && p.vy < -180) {
+        p.vy *= 0.55;
+      }
+
+      // Gravity
+      p.vy = Math.min(p.vy + CONFIG.GRAVITY * dt, cfg.MAX_FALL_SPEED);
+
+      // Horizontal movement & solid wall/platform collision
+      p.x += p.vx * dt;
+      if (p.x < 0) {
+        p.x = 0;
+        p.vx = 0;
+      } else if (p.x + p.width > CONFIG.VIRTUAL_WIDTH) {
+        p.x = CONFIG.VIRTUAL_WIDTH - p.width;
+        p.vx = 0;
+      }
+
+      for (const plat of state.platforms) {
+        if (plat.removed) {
+          continue;
+        }
+        const overlapX = p.x < plat.x + plat.width && p.x + p.width > plat.x;
+        const overlapY = p.y < plat.y + plat.height && p.y + p.height > plat.y;
+        if (overlapX && overlapY) {
+          if (p.vx > 0) {
+            p.x = plat.x - p.width;
+          } else if (p.vx < 0) {
+            p.x = plat.x + plat.width;
+          }
+          p.vx = 0;
+        }
+      }
+
+      // Vertical movement, landing detection & ceiling collision
+      const wasOnGround = p.onGround;
+      p.y += p.vy * dt;
+      p.onGround = false;
+
+      for (const plat of state.platforms) {
+        if (plat.removed) {
+          continue;
+        }
+        const overlapX = p.x < plat.x + plat.width && p.x + p.width > plat.x;
+        const overlapY = p.y < plat.y + plat.height && p.y + p.height > plat.y;
+        if (overlapX && overlapY) {
+          if (p.vy >= 0) {
+            p.y = plat.y - p.height;
+            p.vy = 0;
+            p.onGround = true;
+            if (!wasOnGround) {
+              Eclipsr.audio.playLand();
+            }
+            if (plat.kind === "unstable" && !plat.triggered) {
+              plat.triggered = true;
+              Eclipsr.audio.playUnstableWarn();
+            }
+          } else if (p.vy < 0) {
+            p.y = plat.y + plat.height;
+            p.vy = 0;
+          }
+        }
+      }
+
+      // Update animation state & timer
+      if (!p.onGround) {
+        p.animState = "jump";
+      } else if (Math.abs(p.vx) > 12) {
+        p.animState = "walk";
+      } else {
+        p.animState = "idle";
+      }
+      p.animTimer += dt;
+    }
+
+    function updateBolometer(dt) {
+      const p = state.player;
+      const b = state.bolometer;
+      const originX = p.x + p.width / 2;
+      const originY = p.y + p.height - 22;
+
+      b.aimAngle = Math.atan2(input.mouse.y - originY, input.mouse.x - originX);
+      b.scanning = input.mouse.down;
+      Eclipsr.audio.setScanning(b.scanning && state.status === "PLAYING");
+
+      // Face toward the mouse cursor when aiming/scanning
+      if (Math.abs(input.mouse.x - originX) > 4) {
+        p.facing = input.mouse.x >= originX ? 1 : -1;
+      }
+
+      // Adjust scanning range via mouse wheel or Q/E keys
+      const wheel = input.consumeWheelDelta();
+      if (wheel !== 0) {
+        b.range -= Math.sign(wheel) * 20;
+      }
+      if (input.isDown("KeyE")) {
+        b.range += 140 * dt;
+      }
+      if (input.isDown("KeyQ")) {
+        b.range -= 140 * dt;
+      }
+      b.range = Math.max(b.minRange, Math.min(b.maxRange, b.range));
+    }
+
+    function normalizeAngle(angle) {
+      while (angle > Math.PI) angle -= Math.PI * 2;
+      while (angle < -Math.PI) angle += Math.PI * 2;
+      return angle;
+    }
+
+    function spawnParticles(x, y, color, count, speed = 70, gravity = 180) {
+      if (state.particles.length > 120) return;
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const mag = speed * (0.4 + Math.random() * 0.6);
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * mag,
+          vy: Math.sin(angle) * mag - 25,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          size: 1.8 + Math.random() * 2,
+          color,
+          gravity,
+        });
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          state.particles.splice(i, 1);
+          continue;
+        }
+        pt.vy += pt.gravity * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+      }
+
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const sw = state.shockwaves[i];
+        sw.life -= dt;
+        sw.radius += 95 * dt;
+        if (sw.life <= 0) {
+          state.shockwaves.splice(i, 1);
+        }
+      }
+    }
+    function getShadowZoneAt(x, y) {
+        if (
+          x >= zone.x &&
+          x <= zone.x + zone.width &&
+          y >= zone.y &&
+          y <= zone.y + zone.height
+        ) {
+          return zone;
+        }
+      }
+      return { kind: "penumbra", scanSpeed: 1.0, sensitivity: 1.0 };
+    }
+
+    function updateHeatSources(dt) {
+      const p = state.player;
+      const b = state.bolometer;
+      const originX = p.x + p.width / 2;
+      const originY = p.y + p.height - 22;
+      const spread = 0.22;
+      let liveReading = 0;
+
+      for (const hs of state.heatSources) {
+        const dx = hs.x - originX;
+        const dy = hs.y - originY;
+        const dist = Math.hypot(dx, dy);
+        const angleDiff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - b.aimAngle));
+        const inBeam = b.scanning && dist <= b.range && angleDiff <= spread;
+        const zone = getShadowZoneAt(hs.x, hs.y);
+
+        if (inBeam) {
+          hs.reveal = Math.min(1, hs.reveal + 0.85 * zone.scanSpeed * dt);
+          liveReading +=
+            hs.intensity * zone.sensitivity * (1 - dist / (b.range * 1.2));
+          if (Math.random() < 0.25) {
+            spawnParticles(hs.x, hs.y, "#ff9c38", 1, 28, -30);
+          }
+          if (hs.reveal >= 1 && !hs.detected) {
+            hs.detected = true;
+            state.score += 100;
+            state.feedbackText = `âœ“ THERMAL SOURCE MAPPED (+100)`;
+            state.feedbackTimer = 2.0;
+            spawnParticles(hs.x, hs.y, "#4ff6ff", 14, 110, 60);
+            state.shockwaves.push({ x: hs.x, y: hs.y, radius: hs.radius, life: 0.45, maxLife: 0.45 });
+            Eclipsr.audio.playDetect();
+          }
+        } else if (!hs.detected) {
+          hs.reveal = Math.max(0, hs.reveal - 0.25 * dt);
+        }
+      }
+
+      b.reading = b.scanning ? Math.min(b.maxReading, liveReading) : 0;
+    }
+
+    function updateShadowZones(dt) {
+    function getShadowZoneAt(x, y) {
+        if (!zone.vx) {
+          continue;
+        }
+        zone.x += zone.vx * dt;
+        if (zone.x <= zone.minX) {
+          zone.x = zone.minX;
+          zone.vx = Math.abs(zone.vx);
+        } else if (zone.x >= zone.maxX) {
+          zone.x = zone.maxX;
+          zone.vx = -Math.abs(zone.vx);
+        }
+      }
+    }
+
+    function updateUnstableTiles(dt) {
+      for (const plat of state.platforms) {
+        if (plat.kind !== "unstable" || !plat.triggered || plat.removed) {
+          continue;
+        }
+        plat.timer -= dt;
+        if (plat.timer <= 0) {
+          plat.timer = 0;
+          plat.removed = true;
+          spawnParticles(plat.x + plat.width / 2, plat.y + 8, "#ff9c38", 12, 95, 320);
+          Eclipsr.audio.playCollapse();
+        }
+      }
+    }
+
+    function updateTutorialAndExit() {
+      const p = state.player;
+      const allMapped = state.heatSources.every((hs) => hs.detected);
+
+      if (allMapped) {
+        state.exit.unlocked = true;
+        state.tutorialStep = 4;
+      } else if (state.tutorialStep === 0 && Math.abs(p.vx) > 20) {
+        state.tutorialStep = 1;
+      } else if (state.tutorialStep === 1 && !p.onGround) {
+        state.tutorialStep = 2;
+      } else if (state.tutorialStep === 2 && state.bolometer.scanning) {
+        state.tutorialStep = 3;
+      }
+
+      if (state.exit.unlocked) {
+        const e = state.exit;
+        const overlap =
+          p.x < e.x + e.width &&
+          p.x + p.width > e.x &&
+          p.y < e.y + e.height &&
+          p.y + p.height > e.y;
+        if (overlap) {
+          Eclipsr.levels.unlockNextLevel(state.level);
+          Eclipsr.audio.setScanning(false);
+          Eclipsr.audio.playLevelComplete();
+          if (state.level === 1) {
+            state.status = "LEVEL_COMPLETE";
+            showStatusOverlay(
+              "CHAMBER 1 CLEARED",
+              "LEVEL COMPLETE",
+              "All 3 thermal sources mapped!",
+              true
+            );
+          } else {
+            state.status = "FINAL_VICTORY";
+            showStatusOverlay(
+              "OBSERVATORY SURVEY COMPLETE",
+              "FINAL VICTORY",
+              `All chambers mapped! Final Score: ${state.score}`,
+              false
+            );
+          }
+        }
+      }
+    }
+
+    function showStatusOverlay(subtitle, title, message, showNext) {
+      const overlay = document.getElementById("status-overlay");
+      if (!overlay) return;
+      document.getElementById("status-subtitle").textContent = subtitle;
+      document.getElementById("status-title").textContent = title;
+      document.getElementById("status-message").textContent = message;
+      document.getElementById("btn-next-level").style.display = showNext
+        ? "block"
+        : "none";
+      overlay.classList.remove("hidden");
+    }
+
+    function hideOverlays() {
+      const menu = document.getElementById("menu-overlay");
+      const status = document.getElementById("status-overlay");
+      if (menu) menu.classList.add("hidden");
+      if (status) status.classList.add("hidden");
+    }
+
+    function showMainMenu() {
+      state = Eclipsr.createInitialState(1);
+      state.status = "TITLE";
+      const menu = document.getElementById("menu-overlay");
+      const status = document.getElementById("status-overlay");
+      if (status) status.classList.add("hidden");
+      if (menu) menu.classList.remove("hidden");
+    }
+
+    function resetLevel(targetLevel = state.level) {
+      state = Eclipsr.createInitialState(targetLevel);
+      state.status = "PLAYING";
+      hideOverlays();
+    }
+
+    function update(dt) {
+      state.elapsedTime += dt;
+
+      if (state.status === "TITLE") {
+        input.clearFramePresses();
+        return;
+      }
+
+      if (input.consumePress("KeyR")) {
+        resetLevel(state.level);
+        input.clearFramePresses();
+        return;
+      }
+
+      if (
+        state.status === "LEVEL_COMPLETE" ||
+        state.status === "GAME_OVER" ||
+        state.status === "FINAL_VICTORY"
+      ) {
+        input.clearFramePresses();
+        return;
+      }
+
+      if (input.consumePress("KeyP") || input.consumePress("Escape")) {
+        state.status = state.status === "PLAYING" ? "PAUSED" : "PLAYING";
+      }
+
+      if (state.status === "PAUSED") {
+        input.clearFramePresses();
+        return;
+      }
+
+      if (state.player.y > CONFIG.VIRTUAL_HEIGHT + 40) {
+        state.status = "GAME_OVER";
+        Eclipsr.audio.setScanning(false);
+        Eclipsr.audio.playGameOver();
+        showStatusOverlay(
+          "SIGNAL LOST",
+          "GAME OVER",
+          "You fell outside the observatory chamber.",
+          false
+        );
+        input.clearFramePresses();
+        return;
+      }
+
+      updatePlayer(dt);
+      updateBolometer(dt);
+      updateShadowZones(dt);
+      updateHeatSources(dt);
+      updateUnstableTiles(dt);
+      updateParticles(dt);
+      updateTutorialAndExit();
+      if (state.feedbackTimer > 0) {
+        state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
+      }
+      input.clearFramePresses();
+    }
+
+    function renderSky() {
+      const w = CONFIG.VIRTUAL_WIDTH;
+      const h = CONFIG.VIRTUAL_HEIGHT;
+
+      // Deep night sky visible through the observatory dome slit
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, CONFIG.COLORS.SKY_TOP);
+      grad.addColorStop(0.55, CONFIG.COLORS.SKY_MID);
+      grad.addColorStop(1, CONFIG.COLORS.SKY_BOTTOM);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Distant stars
+      for (const star of state.stars) {
+        const alpha =
+          0.35 + 0.5 * Math.sin(state.elapsedTime * 2 + star.twinkleOffset);
+        ctx.fillStyle = `rgba(215, 232, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Eclipse sun & corona
+      const cx = w * 0.66;
+      const cy = 108;
+      const r = 38;
+      const corona = ctx.createRadialGradient(cx, cy, r * 0.85, cx, cy, r * 2.4);
+      corona.addColorStop(0, "rgba(255, 156, 56, 0.65)");
+      corona.addColorStop(0.45, "rgba(138, 79, 255, 0.22)");
+      corona.addColorStop(1, "rgba(255, 156, 56, 0)");
+      ctx.fillStyle = corona;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = CONFIG.COLORS.ECLIPSE_CORE;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255, 156, 56, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    function renderObservatoryBackground() {
+      const w = CONFIG.VIRTUAL_WIDTH;
+      const h = CONFIG.VIRTUAL_HEIGHT;
+
+      // Dome-shaped ceiling framing the night sky
+      ctx.fillStyle = CONFIG.COLORS.DOME_OUTER;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, 255);
+      ctx.quadraticCurveTo(w * 0.5, 40, 0, 255);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner dome arch ribs
+      ctx.strokeStyle = CONFIG.COLORS.DOME_RIB;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 255);
+      ctx.quadraticCurveTo(w * 0.5, 40, w, 255);
+      ctx.stroke();
+
+      // Lower chamber walls
+      ctx.fillStyle = CONFIG.COLORS.CHAMBER_WALL;
+      ctx.fillRect(0, 255, 76, h - 255);
+      ctx.fillRect(w - 76, 255, 76, h - 255);
+
+      // Mysterious arched chambers / alcoves in the background
+      const alcoves = [
+        { x: 115, y: 382, w: 64, h: 110, glow: "rgba(79, 246, 255, 0.14)" },
+        { x: 781, y: 382, w: 64, h: 110, glow: "rgba(255, 156, 56, 0.14)" },
+        { x: 448, y: 374, w: 64, h: 118, glow: "rgba(138, 79, 255, 0.18)" },
+      ];
+      for (const a of alcoves) {
+        ctx.fillStyle = CONFIG.COLORS.CHAMBER_ALCOVE;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y + a.h);
+        ctx.lineTo(a.x, a.y + 28);
+        ctx.arc(a.x + a.w / 2, a.y + 28, a.w / 2, Math.PI, 0);
+        ctx.lineTo(a.x + a.w, a.y + a.h);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = a.glow;
+        ctx.fillRect(a.x + 12, a.y + 26, a.w - 24, a.h - 26);
+      }
+
+      // Scientific equipment: main observatory telescope
+      ctx.save();
+      ctx.translate(480, 492);
+      ctx.fillStyle = "#181e36";
+      ctx.fillRect(-28, -56, 56, 56);
+      ctx.rotate(-0.55);
+      ctx.fillStyle = "#2b355c";
+      ctx.fillRect(-14, -145, 28, 120);
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_TRIM;
+      ctx.fillRect(-16, -148, 32, 8);
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+      ctx.fillRect(-10, -140, 20, 4);
+      ctx.restore();
+
+      // Scientific equipment: glowing bolometer console on left floor
+      ctx.fillStyle = "#171d36";
+      ctx.fillRect(265, 448, 54, 44);
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+      ctx.fillRect(273, 456, 22, 10);
+      ctx.fillStyle = CONFIG.COLORS.PLATFORM_TRIM;
+      ctx.fillRect(301, 456, 10, 10);
+    }
+
+    function renderPlatforms() {
+      for (const plat of state.platforms) {
+        if (plat.removed) {
+          continue;
+        }
+
+        let drawX = plat.x;
+        let drawY = plat.y;
+        if (plat.kind === "unstable" && plat.triggered) {
+          const intensity = 1 + (2 - plat.timer) * 1.5;
+          drawX += (Math.random() - 0.5) * intensity * 2;
+          drawY += (Math.random() - 0.5) * intensity * 1.5;
+        }
+
+        ctx.fillStyle = CONFIG.COLORS.PLATFORM_FILL;
+        ctx.fillRect(drawX, drawY, plat.width, plat.height);
+
+        if (plat.kind === "unstable") {
+          const flash =
+            plat.triggered && Math.floor(state.elapsedTime * 14) % 2 === 0;
+          ctx.fillStyle = flash ? "#ff4d4d" : CONFIG.COLORS.PLATFORM_TRIM;
+          ctx.fillRect(drawX, drawY, plat.width, 3);
+
+          // Warning cracks
+          ctx.strokeStyle = plat.triggered ? "#ff9c38" : "rgba(255, 156, 56, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(drawX + plat.width * 0.25, drawY + 2);
+          ctx.lineTo(drawX + plat.width * 0.32, drawY + plat.height * 0.6);
+          ctx.lineTo(drawX + plat.width * 0.28, drawY + plat.height);
+          ctx.moveTo(drawX + plat.width * 0.68, drawY + 2);
+          ctx.lineTo(drawX + plat.width * 0.62, drawY + plat.height * 0.55);
+          ctx.lineTo(drawX + plat.width * 0.72, drawY + plat.height);
+          ctx.stroke();
+        } else if (plat.kind === "floor") {
+          // Tiled observatory floor
+          ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.strokeStyle = "rgba(79, 246, 255, 0.12)";
+          ctx.lineWidth = 1;
+          for (let tx = 48; tx < plat.width; tx += 48) {
+            ctx.beginPath();
+            ctx.moveTo(plat.x + tx, plat.y + 3);
+            ctx.lineTo(plat.x + tx, plat.y + plat.height);
+            ctx.stroke();
+          }
+        } else if (plat.kind === "wall") {
+          // Solid side pillar
+          ctx.fillStyle = "#252c4a";
+          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.fillStyle = CONFIG.COLORS.PLATFORM_TRIM;
+          ctx.fillRect(plat.x, plat.y, plat.width, 4);
+        } else if (plat.kind === "walkway") {
+          // Elevated walkway with cyan rail & posts
+          ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.fillStyle = "rgba(79, 246, 255, 0.35)";
+          for (let px = 16; px < plat.width; px += 44) {
+            ctx.fillRect(plat.x + px, plat.y - 8, 2, 8);
+          }
+          ctx.fillRect(plat.x + 16, plat.y - 8, plat.width - 32, 1.5);
+        } else if (plat.kind === "balcony") {
+          // Metallic balcony with underside beam & orange corner accents
+          ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.fillStyle = "#2e375c";
+          ctx.fillRect(plat.x, plat.y + plat.height - 3, plat.width, 3);
+          ctx.fillStyle = CONFIG.COLORS.PLATFORM_TRIM;
+          ctx.fillRect(plat.x + 4, plat.y + 5, 6, 4);
+          ctx.fillRect(plat.x + plat.width - 10, plat.y + 5, 6, 4);
+        }
+      }
+    }
+
+    function renderPlayer() {
+      const p = state.player;
+      const t = p.animTimer;
+      const isWalking = p.animState === "walk";
+      const isJumping = p.animState === "jump";
+
+      // Subtle vertical bob for idle/walk
+      const bodyBob = isWalking
+        ? Math.abs(Math.sin(t * 14)) * -2.5
+        : p.animState === "idle"
+          ? Math.sin(t * 3) * 1.2
+          : 0;
+
+      const stride = isWalking ? Math.sin(t * 14) * 5 : 0;
+
+      ctx.save();
+      // Anchor at player center-bottom for clean directional mirroring
+      ctx.translate(p.x + p.width / 2, p.y + p.height);
+      ctx.scale(p.facing, 1);
+
+      // Legs / boots
+      ctx.fillStyle = "#161b30";
+      if (isJumping) {
+        ctx.fillRect(-8, -11, 6, 9);
+        ctx.fillRect(2, -13, 6, 8);
+      } else {
+        ctx.fillRect(-7 + stride * 0.6, -10, 6, 10);
+        ctx.fillRect(1 - stride * 0.6, -10, 6, 10);
+      }
+
+      // Scientist lab coat & torso
+      ctx.save();
+      ctx.translate(0, bodyBob);
+
+      ctx.fillStyle = "#dce6ff";
+      ctx.fillRect(-10, -30, 20, 21);
+
+      // Coat lapel / inner suit
+      ctx.fillStyle = "#263052";
+      ctx.fillRect(-3, -29, 7, 16);
+
+      // Head
+      ctx.fillStyle = "#ffd7b5";
+      ctx.fillRect(-7, -41, 14, 11);
+
+      // Hair / cap
+      ctx.fillStyle = "#1d2238";
+      ctx.fillRect(-8, -43, 16, 4);
+
+      // Glowing cyan observatory goggles
+      ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
+      ctx.fillRect(1, -38, 7, 4);
+
+      // Arm + Handheld Umbra-Penumbra Bolometer (aimed toward mouse cursor)
+      const localAim =
+        p.facing === 1 ? state.bolometer.aimAngle : Math.PI - state.bolometer.aimAngle;
+      ctx.save();
+      ctx.translate(3, -22);
+      ctx.rotate(localAim);
+
+      // Forearm
+      ctx.fillStyle = "#dce6ff";
+      ctx.fillRect(0, -2, 10, 5);
+
+      // Bolometer body
+      ctx.fillStyle = "#2b355c";
+      ctx.fillRect(8, -5, 9, 10);
+
+      // Parabolic sensor dish (facing forward)
+      ctx.strokeStyle = CONFIG.COLORS.PLAYER_ACCENT;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(19, 0, 6, -Math.PI * 0.45, Math.PI * 0.45);
+      ctx.stroke();
+
+      // Umbra-Penumbra glowing core indicator
+      const pulse = 0.65 + 0.35 * Math.sin(t * 6);
+      ctx.fillStyle = `rgba(79, 246, 255, ${pulse.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(18, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function renderShadowRegions() {
+    function getShadowZoneAt(x, y) {
+        const grad = ctx.createLinearGradient(
+          zone.x,
+          0,
+          zone.x + zone.width,
+          0
+        );
+        if (zone.kind === "umbra") {
+          grad.addColorStop(0, "rgba(3, 4, 12, 0)");
+          grad.addColorStop(0.18, "rgba(3, 4, 12, 0.58)");
+          grad.addColorStop(0.82, "rgba(3, 4, 12, 0.58)");
+          grad.addColorStop(1, "rgba(3, 4, 12, 0)");
+        } else {
+          grad.addColorStop(0, "rgba(42, 32, 82, 0)");
+          grad.addColorStop(0.15, "rgba(42, 32, 82, 0.28)");
+          grad.addColorStop(0.85, "rgba(42, 32, 82, 0.28)");
+          grad.addColorStop(1, "rgba(42, 32, 82, 0)");
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+      }
+    }
+
+    function renderExit() {
+      const e = state.exit;
+      ctx.fillStyle = e.unlocked ? "rgba(79, 246, 255, 0.2)" : "rgba(255, 156, 56, 0.08)";
+      ctx.fillRect(e.x, e.y, e.width, e.height);
+
+      ctx.strokeStyle = e.unlocked ? CONFIG.COLORS.PLAYER_FILL : "#4b557a";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(e.x, e.y, e.width, e.height);
+
+      ctx.fillStyle = e.unlocked ? CONFIG.COLORS.PLAYER_FILL : CONFIG.COLORS.HUD_MUTED;
+      ctx.font = "600 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(e.unlocked ? "EXIT" : "LOCKED", e.x + e.width / 2, e.y - 6);
+    }
+
+    function renderHeatSources() {
+      for (const hs of state.heatSources) {
+        if (hs.reveal <= 0.01) {
+          continue;
+        }
+
+        const alpha = hs.reveal;
+        const pulse = 1 + 0.12 * Math.sin(state.elapsedTime * 5 + hs.x);
+        const outerR = hs.radius * 1.9 * pulse;
+
+        const glow = ctx.createRadialGradient(hs.x, hs.y, 2, hs.x, hs.y, outerR);
+        glow.addColorStop(0, `rgba(255, 156, 56, ${(0.9 * alpha).toFixed(2)})`);
+        glow.addColorStop(0.5, `rgba(255, 94, 56, ${(0.45 * alpha).toFixed(2)})`);
+        glow.addColorStop(1, "rgba(255, 156, 56, 0)");
+
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(hs.x, hs.y, outerR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 220, 140, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(hs.x, hs.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (hs.detected) {
+          ctx.strokeStyle = "rgba(79, 246, 255, 0.9)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(hs.x, hs.y, hs.radius + 4, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Permanent mapped diamond reticle & label
+          ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
+          ctx.font = "600 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`MAPPED ${hs.intensity.toFixed(1)}W`, hs.x, hs.y - hs.radius - 8);
+        } else {
+          // Circular scanning progress indicator
+          const startAngle = -Math.PI / 2;
+          const endAngle = startAngle + Math.PI * 2 * hs.reveal;
+          ctx.strokeStyle = "rgba(255, 156, 56, 0.25)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(hs.x, hs.y, hs.radius + 5, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = CONFIG.COLORS.PLAYER_FILL;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(hs.x, hs.y, hs.radius + 5, startAngle, endAngle);
+          ctx.stroke();
+        }
+      }
+    }
+
+    function renderParticles() {
+      for (const pt of state.particles) {
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      }
+      ctx.globalAlpha = 1;
+
+      for (const sw of state.shockwaves) {
+        const alpha = Math.max(0, sw.life / sw.maxLife);
+        ctx.strokeStyle = `rgba(79, 246, 255, ${alpha.toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    function renderScanningBeam() {
+      const b = state.bolometer;
+      if (!b.scanning || state.status !== "PLAYING") {
+        return;
+      }
+
+      const p = state.player;
+      const originX = p.x + p.width / 2;
+      const originY = p.y + p.height - 22;
+      const spread = 0.22; // ~25 deg cone
+
+      ctx.save();
+      ctx.translate(originX, originY);
+      ctx.rotate(b.aimAngle);
+
+      const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, b.range);
+      grad.addColorStop(0, "rgba(79, 246, 255, 0.48)");
+      grad.addColorStop(0.65, "rgba(79, 246, 255, 0.16)");
+      grad.addColorStop(1, "rgba(255, 156, 56, 0)");
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(16, 0);
+      ctx.arc(0, 0, b.range, -spread, spread);
+      ctx.closePath();
+      ctx.fill();
+
+      // Center guide ray
+      ctx.strokeStyle = "rgba(79, 246, 255, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(16, 0);
+      ctx.lineTo(b.range, 0);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function renderCrosshair() {
+      if (state.status !== "PLAYING") {
+        return;
+      }
+      const mx = input.mouse.x;
+      const my = input.mouse.y;
+      const active = state.bolometer.scanning;
+
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.strokeStyle = active ? CONFIG.COLORS.PLAYER_ACCENT : CONFIG.COLORS.PLAYER_FILL;
+      ctx.lineWidth = 1.5;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, active ? 11 : 8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Crosshair ticks
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(-5, 0);
+      ctx.moveTo(5, 0);
+      ctx.lineTo(14, 0);
+      ctx.moveTo(0, -14);
+      ctx.lineTo(0, -5);
+      ctx.moveTo(0, 5);
+      ctx.lineTo(0, 14);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function renderHUD() {
+      const w = CONFIG.VIRTUAL_WIDTH;
+      const h = CONFIG.VIRTUAL_HEIGHT;
+      const mappedCount = state.heatSources.filter((hs) => hs.detected).length;
+      const totalCount = state.heatSources.length;
+      const pZone = getShadowZoneAt(
+        state.player.x + state.player.width / 2,
+        state.player.y + state.player.height / 2
+      );
+      const zoneLabel =
+        state.shadowZones.length === 0
+          ? "ILLUMINATED"
+          : pZone.kind.toUpperCase();
+
+      // Top-left compact astronomical status panel
+      ctx.fillStyle = "rgba(7, 9, 19, 0.72)";
+      ctx.fillRect(14, 12, 248, 62);
+      ctx.strokeStyle = "rgba(79, 246, 255, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(14, 12, 248, 62);
+
+      ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`LVL ${state.level}: ${state.levelName.toUpperCase()}`, 24, 30);
+
+      ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.fillText(`MAPPED: ${mappedCount} / ${totalCount}`, 24, 48);
+
+      ctx.fillStyle =
+        zoneLabel === "UMBRA"
+          ? "#98a2d6"
+          : zoneLabel === "PENUMBRA"
+            ? "#b48cff"
+            : CONFIG.COLORS.ECLIPSE_CORONA;
+      ctx.fillText(`SHADOW: ${zoneLabel}`, 24, 65);
+
+      // Top-right bolometer telemetry & scan progress panel
+      ctx.fillStyle = "rgba(7, 9, 19, 0.72)";
+      ctx.fillRect(w - 252, 12, 238, 62);
+      ctx.strokeStyle = "rgba(79, 246, 255, 0.35)";
+      ctx.strokeRect(w - 252, 12, 238, 62);
+
+      ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.fillText(
+        `BOLOMETER: ${state.bolometer.reading.toFixed(1)} W/mÂ²`,
+        w - 242,
+        30
+      );
+      ctx.fillStyle = CONFIG.COLORS.HUD_MUTED;
+      ctx.fillText(`RANGE: ${Math.round(state.bolometer.range)}px`, w - 242, 47);
+
+      // Active scan progress bar
+      const activeScan = state.heatSources.reduce(
+        (max, hs) => (!hs.detected && hs.reveal > max ? hs.reveal : max),
+        0
+      );
+      ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.fillRect(w - 242, 56, 218, 8);
+      ctx.fillStyle =
+        activeScan > 0 ? CONFIG.COLORS.ECLIPSE_CORONA : CONFIG.COLORS.PLAYER_FILL;
+      ctx.fillRect(w - 242, 56, 218 * activeScan, 8);
+
+      // Tutorial prompt (Level 1)
+      if (state.status === "PLAYING" && state.level === 1) {
+        const prompts = [
+          "STEP 1: Move Left / Right using A / D or Arrow Keys",
+          "STEP 2: Press SPACE, W, or Up Arrow to Jump",
+          "STEP 3: Aim with Mouse & hold LEFT CLICK to scan",
+          "STEP 4: Map all 3 hidden heat sources to unlock the Exit",
+          "EXIT UNLOCKED! Walk into the glowing cyan Exit Door",
+        ];
+        ctx.fillStyle = CONFIG.COLORS.ECLIPSE_CORONA;
+        ctx.font = "600 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(prompts[state.tutorialStep] || "", w / 2, 28);
+      }
+
+      // Unstable platform warning feedback
+      const unstable = state.platforms.find(
+        (p) => p.kind === "unstable" && p.triggered && !p.removed
+      );
+      if (unstable && state.status === "PLAYING") {
+        ctx.fillStyle = "rgba(255, 77, 77, 0.88)";
+        ctx.font = "700 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          `âš  UNSTABLE TILE: ${unstable.timer.toFixed(1)}s`,
+          w / 2,
+          52
+        );
+      } else if (state.feedbackTimer > 0 && state.status === "PLAYING") {
+        ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
+        ctx.font = "700 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(state.feedbackText, w / 2, 52);
+      }
+
+      // Bottom-center unobtrusive control strip
+      if (state.status === "PLAYING") {
+        ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
+        ctx.fillRect(w / 2 - 260, h - 24, 520, 18);
+        ctx.fillStyle = CONFIG.COLORS.HUD_MUTED;
+        ctx.font = "500 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          "A/D Move  â€¢  SPACE Jump  â€¢  Mouse+LMB Scan  â€¢  Wheel/Q-E Range  â€¢  R Restart  â€¢  P Pause",
+          w / 2,
+          h - 11
+        );
+      }
+
+      if (state.status === "TITLE") {
+        return;
+      } else if (state.status === "PAUSED") {
+        ctx.fillStyle = "rgba(7, 9, 19, 0.55)";
+        ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
+        ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
+        ctx.font = "700 32px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("PAUSED", CONFIG.VIRTUAL_WIDTH / 2, CONFIG.VIRTUAL_HEIGHT / 2);
+      } else if (state.status === "LEVEL_COMPLETE") {
+        ctx.fillStyle = "rgba(7, 9, 19, 0.7)";
+        ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
+        ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
+        ctx.font = "700 36px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          `LEVEL ${state.level} COMPLETE`,
+          CONFIG.VIRTUAL_WIDTH / 2,
+          CONFIG.VIRTUAL_HEIGHT / 2 - 14
+        );
+        ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
+        ctx.font = "500 16px system-ui, sans-serif";
+        ctx.fillText(
+          state.level === 1
+            ? "All thermal sources mapped! Press ENTER or SPACE for Level 2"
+            : "Observatory mapped! Press ENTER or SPACE to Play Again",
+          CONFIG.VIRTUAL_WIDTH / 2,
+          CONFIG.VIRTUAL_HEIGHT / 2 + 22
+        );
+      }
+    }
+
+    function render() {
+      renderSky();
+      renderObservatoryBackground();
+      renderShadowRegions();
+      renderPlatforms();
+      renderExit();
+      renderHeatSources();
+      renderParticles();
+      renderScanningBeam();
+      renderPlayer();
+      renderCrosshair();
+      renderHUD();
+    }
+
+    function loop(timestamp) {
+      if (!lastTimestamp) {
+        lastTimestamp = timestamp;
+      }
+      const rawDt = (timestamp - lastTimestamp) / 1000;
+      const dt = Math.min(rawDt, CONFIG.MAX_DELTA_SEC);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+
+      rafId = global.requestAnimationFrame(loop);
+    }
+
+    function start() {
+      resizeCanvas();
+      global.addEventListener("resize", resizeCanvas);
+      rafId = global.requestAnimationFrame(loop);
+    }
+
+    function stop() {
+      if (rafId !== null) {
+        global.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      global.removeEventListener("resize", resizeCanvas);
+    }
+
+    return {
+      start,
+      stop,
+      startLevel: resetLevel,
+      showMainMenu,
+      getCurrentLevel: () => state.level,
+    };
+  }
+
+  Eclipsr.createEngine = createEngine;
+})(window);
+
+// === src/main.js ===
+(function (global) {
+  "use strict";
+
+  const Eclipsr = (global.Eclipsr = global.Eclipsr || {});
+
+  function bootstrap() {
+    const canvas = document.getElementById("game-canvas");
+    if (!canvas) {
+      return;
+    }
+
+    Eclipsr.input.init(canvas);
+    const engine = Eclipsr.createEngine(canvas);
+    engine.start();
+
+    const menuMain = document.getElementById("menu-main");
+    const menuLevels = document.getElementById("menu-levels");
+    const menuHowto = document.getElementById("menu-howto");
+    const btnLvl2 = document.getElementById("btn-lvl-2");
+
+    function showPanel(panel) {
+      menuMain.classList.add("hidden");
+      menuLevels.classList.add("hidden");
+      menuHowto.classList.add("hidden");
+      panel.classList.remove("hidden");
+    }
+
+    document.getElementById("btn-play").addEventListener("click", () => {
+      engine.startLevel(1);
+    });
+
+    document.getElementById("btn-levels").addEventListener("click", () => {
+      const unlocked = Eclipsr.levels.getUnlockedLevel();
+      btnLvl2.disabled = unlocked < 2;
+      btnLvl2.textContent =
+        unlocked >= 2
+          ? "Level 2: Moving Penumbra Chamber"
+          : "Level 2: Moving Penumbra Chamber (Locked)";
+      showPanel(menuLevels);
+    });
+
+    document.getElementById("btn-howto").addEventListener("click", () => {
+      showPanel(menuHowto);
+    });
+
+    document.getElementById("btn-levels-back").addEventListener("click", () => {
+      showPanel(menuMain);
+    });
+
+    document.getElementById("btn-howto-back").addEventListener("click", () => {
+      showPanel(menuMain);
+    });
+
+    document.getElementById("btn-lvl-1").addEventListener("click", () => {
+      engine.startLevel(1);
+    });
+
+    btnLvl2.addEventListener("click", () => {
+      if (Eclipsr.levels.getUnlockedLevel() >= 2) {
+        engine.startLevel(2);
+      }
+    });
+
+    document.getElementById("btn-next-level").addEventListener("click", () => {
+      engine.startLevel(2);
+    });
+
+    document.getElementById("btn-restart-level").addEventListener("click", () => {
+      engine.startLevel(engine.getCurrentLevel());
+    });
+
+    document.getElementById("btn-main-menu").addEventListener("click", () => {
+      showPanel(menuMain);
+      engine.showMainMenu();
+    });
+
+    const btnMute = document.getElementById("btn-mute");
+    const syncMuteIcon = () => {
+      btnMute.textContent = Eclipsr.audio.isMuted() ? "ðŸ”‡" : "ðŸ”Š";
+    };
+    btnMute.addEventListener("click", () => {
+      Eclipsr.audio.ensureContext();
+      Eclipsr.audio.toggleMute();
+      syncMuteIcon();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "KeyM") {
+        Eclipsr.audio.ensureContext();
+        Eclipsr.audio.toggleMute();
+        syncMuteIcon();
+      }
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootstrap);
+  } else {
+    bootstrap();
+  }
+})(window);
+
+</script>
+</body>
+</html>
+
