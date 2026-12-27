@@ -56,6 +56,13 @@
       colliding: false,
     },
     keys: {},
+    climate: {
+      phase: 'expansion',
+      timer: 15,
+      duration: 15,
+      temperature: 26.0,
+      scale: 1.0,
+    },
     particles: [],
     pointer: { x: 0, y: 0, active: false },
     toastTimer: 0,
@@ -303,7 +310,8 @@
     }
 
     state.ink -= closingCost;
-    const gridUnits = Math.round((rawArea / (CELL_SIZE * CELL_SIZE)) * 100) / 100;
+    const gridUnits =
+      Math.round(((rawArea * state.climate.scale) / (CELL_SIZE * CELL_SIZE)) * 100) / 100;
     const diff = Math.abs(gridUnits - state.levelTargetCells);
     if (diff > state.toleranceCells) {
       state.currentPath = [];
@@ -461,6 +469,23 @@
 
   function update(dt) {
     state.time += dt;
+
+    // Ambient temperature cycle: alternating expansion and contraction phases
+    const cl = state.climate;
+    cl.timer -= dt;
+    if (cl.timer <= 0) {
+      cl.phase = cl.phase === 'expansion' ? 'contraction' : 'expansion';
+      cl.timer = cl.duration;
+      showToast(
+        cl.phase === 'expansion'
+          ? 'Thermal Expansion — Territory boundaries expanding'
+          : 'Thermal Contraction — Territory boundaries shrinking'
+      );
+    }
+    const targetScale = cl.phase === 'expansion' ? 1.22 : 0.80;
+    const targetTemp = cl.phase === 'expansion' ? 31.5 : 11.5;
+    cl.scale += (targetScale - cl.scale) * Math.min(1, dt * 0.45);
+    cl.temperature += (targetTemp - cl.temperature) * Math.min(1, dt * 0.6);
 
     // Update azimuth-needle planimeter position (WASD/Arrows), rotation, wheel spin, and collision
     const pm = state.planimeter;
@@ -722,11 +747,14 @@
   }
 
   function drawPolygons() {
+    const s = state.climate.scale;
     for (const poly of state.polygons) {
       ctx.beginPath();
       poly.points.forEach((p, idx) => {
-        if (idx === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
+        const sx = poly.centroid.x + (p.x - poly.centroid.x) * s;
+        const sy = poly.centroid.y + (p.y - poly.centroid.y) * s;
+        if (idx === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
       });
       ctx.closePath();
 
@@ -994,6 +1022,30 @@
     ctx.fillText(degText, pm.x, pm.y + 42);
   }
 
+  function drawClimateHUD() {
+    const cl = state.climate;
+    const isExp = cl.phase === 'expansion';
+    const boxW = 228;
+    const boxX = state.width - boxW - 22;
+    const boxY = 24;
+
+    ctx.fillStyle = 'rgba(12, 27, 42, 0.86)';
+    ctx.fillRect(boxX, boxY, boxW, 28);
+    ctx.strokeStyle = isExp ? 'rgba(240, 200, 105, 0.7)' : 'rgba(61, 156, 168, 0.7)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(boxX, boxY, boxW, 28);
+
+    ctx.fillStyle = isExp ? '#f0c869' : '#4aa3a8';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'left';
+    const phaseLabel = isExp ? 'EXPANSION' : 'CONTRACTION';
+    ctx.fillText(
+      `${phaseLabel} | ${cl.temperature.toFixed(1)}°C | ${Math.ceil(cl.timer)}s`,
+      boxX + 10,
+      boxY + 18
+    );
+  }
+
   function render() {
     ctx.clearRect(0, 0, state.width, state.height);
     drawSeaChartBackground();
@@ -1007,6 +1059,7 @@
     drawParticles();
     drawPlanimeter();
     drawCompassRose(state.width - 72, state.height - 72, 36);
+    drawClimateHUD();
   }
 
   let lastTime = performance.now();
