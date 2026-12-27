@@ -27,8 +27,11 @@
     area: 0,
     targetArea: 1200,
     level: 1,
-    levelTargetCells: 4.0,
+    levelObjectives: [3.0, 5.0, 4.0],
+    objectiveIndex: 0,
+    levelTargetCells: 3.0,
     toleranceCells: 1.0,
+    exitUnlocked: false,
     maxInk: 1400,
     ink: 1400,
     turn: 1,
@@ -216,19 +219,21 @@
     }
 
     state.storms = [];
-    for (let i = 0; i < 2; i++) {
-      state.storms.push({
-        baseX: pad + (0.25 + i * 0.5) * w,
-        baseY: pad + 0.5 * h,
-        x: pad + (0.25 + i * 0.5) * w,
-        y: pad + 0.5 * h,
-        ampX: 70 + i * 20,
-        ampY: 55 + i * 15,
-        freq: 0.45 + i * 0.15,
-        phase: i * Math.PI,
-        radius: 42,
-        spin: 0,
-      });
+    if (state.level > 1) {
+      for (let i = 0; i < 2; i++) {
+        state.storms.push({
+          baseX: pad + (0.25 + i * 0.5) * w,
+          baseY: pad + 0.5 * h,
+          x: pad + (0.25 + i * 0.5) * w,
+          y: pad + 0.5 * h,
+          ampX: 70 + i * 20,
+          ampY: 55 + i * 15,
+          freq: 0.45 + i * 0.15,
+          phase: i * Math.PI,
+          radius: 42,
+          spin: 0,
+        });
+      }
     }
 
     buildTerritoryGrid();
@@ -378,11 +383,16 @@
     });
     state.currentPath = [];
     state.turn += 1;
-    state.level += 1;
-    state.levelTargetCells = 2 + state.level * 2;
-    showToast(
-      `Exact match! ${gridUnits} cells. +${totalGain} pts! Next target: ${state.levelTargetCells.toFixed(1)} cells`
-    );
+    state.objectiveIndex += 1;
+    if (state.objectiveIndex >= state.levelObjectives.length) {
+      state.exitUnlocked = true;
+      showToast('All 3 objectives complete! Harbor Exit unlocked — click Reset or Space for Level 2.', 4.0);
+    } else {
+      state.levelTargetCells = state.levelObjectives[state.objectiveIndex];
+      showToast(
+        `Objective ${state.objectiveIndex}/3 complete (+${totalGain} pts)! Next target: ${state.levelTargetCells.toFixed(1)} cells.`
+      );
+    }
 
     if (state.area >= state.targetArea) {
       state.status = 'won';
@@ -503,7 +513,10 @@
           : 'Thermal Contraction — Territory boundaries shrinking'
       );
     }
-    const targetScale = cl.phase === 'expansion' ? 1.22 : 0.80;
+    const targetScale =
+      cl.phase === 'expansion'
+        ? state.level === 1 ? 1.12 : 1.22
+        : state.level === 1 ? 0.88 : 0.80;
     const targetTemp = cl.phase === 'expansion' ? 31.5 : 11.5;
     cl.scale += (targetScale - cl.scale) * Math.min(1, dt * 0.45);
     cl.temperature += (targetTemp - cl.temperature) * Math.min(1, dt * 0.6);
