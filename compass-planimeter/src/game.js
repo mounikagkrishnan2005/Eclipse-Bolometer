@@ -90,6 +90,28 @@
     return Math.abs(sum) * 0.5;
   }
 
+  function segmentsIntersect(a, b, c, d) {
+    const ccw = (p1, p2, p3) =>
+      (p3.y - p1.y) * (p2.x - p1.x) > (p2.y - p1.y) * (p3.x - p1.x);
+    return ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d);
+  }
+
+  function isSelfIntersecting(points) {
+    const n = points.length;
+    if (n < 4) return false;
+    for (let i = 0; i < n; i++) {
+      const a = points[i];
+      const b = points[(i + 1) % n];
+      for (let j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) continue; // adjacent closing edge
+        const c = points[j];
+        const d = points[(j + 1) % n];
+        if (segmentsIntersect(a, b, c, d)) return true;
+      }
+    }
+    return false;
+  }
+
   function polygonCentroid(points) {
     let x = 0;
     let y = 0;
@@ -264,7 +286,21 @@
 
     state.ink -= closingCost;
     const pts = [...state.currentPath];
+    if (isSelfIntersecting(pts)) {
+      state.currentPath = [];
+      showToast('Invalid overlapping boundary! Trace cancelled.');
+      return;
+    }
+
     const rawArea = polygonArea(pts);
+    if (rawArea < CELL_SIZE * CELL_SIZE * 0.25) {
+      state.currentPath = [];
+      showToast('Enclosed area too small to chart.');
+      return;
+    }
+
+    state.ink -= closingCost;
+    const gridUnits = Math.round((rawArea / (CELL_SIZE * CELL_SIZE)) * 100) / 100;
     let surveyArea = Math.round(rawArea * AREA_SCALE);
 
     // Check hazard overlap
@@ -297,6 +333,7 @@
     state.polygons.push({
       points: pts,
       area: totalGain,
+      gridUnits,
       centroid: polygonCentroid(pts),
       hazard: hitsHazard,
     });
@@ -686,7 +723,7 @@
       ctx.fillStyle = '#e6eef8';
       ctx.font = '600 12px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`+${poly.area}`, poly.centroid.x, poly.centroid.y);
+      ctx.fillText(`+${poly.area} (${poly.gridUnits} cells)`, poly.centroid.x, poly.centroid.y);
     }
   }
 
