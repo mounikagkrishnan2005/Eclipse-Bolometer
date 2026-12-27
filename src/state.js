@@ -13,6 +13,8 @@
       elapsedTime: 0,
       score: 0,
       tutorialStep: 0,
+      feedbackText: "",
+      feedbackTimer: 0,
       eclipsePhase: 0.35, // 0..1 solar occlusion
       bolometer: {
         reading: 0,

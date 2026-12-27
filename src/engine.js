@@ -217,6 +217,8 @@
           if (hs.reveal >= 1 && !hs.detected) {
             hs.detected = true;
             state.score += 100;
+            state.feedbackText = `✓ THERMAL SOURCE MAPPED (+100)`;
+            state.feedbackTimer = 2.0;
           }
         } else if (!hs.detected) {
           hs.reveal = Math.max(0, hs.reveal - 0.25 * dt);
@@ -331,6 +333,9 @@
       updateHeatSources(dt);
       updateUnstableTiles(dt);
       updateTutorialAndExit();
+      if (state.feedbackTimer > 0) {
+        state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
+      }
       input.clearFramePresses();
     }
 
@@ -775,24 +780,71 @@
     }
 
     function renderHUD() {
+      const w = CONFIG.VIRTUAL_WIDTH;
+      const h = CONFIG.VIRTUAL_HEIGHT;
       const mappedCount = state.heatSources.filter((hs) => hs.detected).length;
       const totalCount = state.heatSources.length;
+      const pZone = getShadowZoneAt(
+        state.player.x + state.player.width / 2,
+        state.player.y + state.player.height / 2
+      );
+      const zoneLabel =
+        state.shadowZones.length === 0
+          ? "ILLUMINATED"
+          : pZone.kind.toUpperCase();
+
+      // Top-left compact astronomical status panel
+      ctx.fillStyle = "rgba(7, 9, 19, 0.72)";
+      ctx.fillRect(14, 12, 248, 62);
+      ctx.strokeStyle = "rgba(79, 246, 255, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(14, 12, 248, 62);
+
+      ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`LVL ${state.level}: ${state.levelName.toUpperCase()}`, 24, 30);
 
       ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
-      ctx.font = "600 14px system-ui, sans-serif";
-      ctx.textAlign = "left";
+      ctx.font = "600 12px system-ui, sans-serif";
+      ctx.fillText(`MAPPED: ${mappedCount} / ${totalCount}`, 24, 48);
+
+      ctx.fillStyle =
+        zoneLabel === "UMBRA"
+          ? "#98a2d6"
+          : zoneLabel === "PENUMBRA"
+            ? "#b48cff"
+            : CONFIG.COLORS.ECLIPSE_CORONA;
+      ctx.fillText(`SHADOW: ${zoneLabel}`, 24, 65);
+
+      // Top-right bolometer telemetry & scan progress panel
+      ctx.fillStyle = "rgba(7, 9, 19, 0.72)";
+      ctx.fillRect(w - 252, 12, 238, 62);
+      ctx.strokeStyle = "rgba(79, 246, 255, 0.35)";
+      ctx.strokeRect(w - 252, 12, 238, 62);
+
+      ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
+      ctx.font = "600 12px system-ui, sans-serif";
       ctx.fillText(
-        `BOLOMETER: ${state.bolometer.reading.toFixed(1)} W/m²  •  RANGE: ${Math.round(state.bolometer.range)}px`,
-        20,
-        28
+        `BOLOMETER: ${state.bolometer.reading.toFixed(1)} W/m²`,
+        w - 242,
+        30
       );
       ctx.fillStyle = CONFIG.COLORS.HUD_MUTED;
-      ctx.fillText(
-        `LVL ${state.level}  •  SCORE: ${state.score}  •  MAPPED: ${mappedCount} / ${totalCount}`,
-        20,
-        48
-      );
+      ctx.fillText(`RANGE: ${Math.round(state.bolometer.range)}px`, w - 242, 47);
 
+      // Active scan progress bar
+      const activeScan = state.heatSources.reduce(
+        (max, hs) => (!hs.detected && hs.reveal > max ? hs.reveal : max),
+        0
+      );
+      ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.fillRect(w - 242, 56, 218, 8);
+      ctx.fillStyle =
+        activeScan > 0 ? CONFIG.COLORS.ECLIPSE_CORONA : CONFIG.COLORS.PLAYER_FILL;
+      ctx.fillRect(w - 242, 56, 218 * activeScan, 8);
+
+      // Tutorial prompt (Level 1)
       if (state.status === "PLAYING" && state.level === 1) {
         const prompts = [
           "STEP 1: Move Left / Right using A / D or Arrow Keys",
@@ -804,10 +856,40 @@
         ctx.fillStyle = CONFIG.COLORS.ECLIPSE_CORONA;
         ctx.font = "600 13px system-ui, sans-serif";
         ctx.textAlign = "center";
+        ctx.fillText(prompts[state.tutorialStep] || "", w / 2, 28);
+      }
+
+      // Unstable platform warning feedback
+      const unstable = state.platforms.find(
+        (p) => p.kind === "unstable" && p.triggered && !p.removed
+      );
+      if (unstable && state.status === "PLAYING") {
+        ctx.fillStyle = "rgba(255, 77, 77, 0.88)";
+        ctx.font = "700 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
         ctx.fillText(
-          prompts[state.tutorialStep] || "",
-          CONFIG.VIRTUAL_WIDTH / 2,
-          28
+          `⚠ UNSTABLE TILE: ${unstable.timer.toFixed(1)}s`,
+          w / 2,
+          52
+        );
+      } else if (state.feedbackTimer > 0 && state.status === "PLAYING") {
+        ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
+        ctx.font = "700 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(state.feedbackText, w / 2, 52);
+      }
+
+      // Bottom-center unobtrusive control strip
+      if (state.status === "PLAYING") {
+        ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
+        ctx.fillRect(w / 2 - 260, h - 24, 520, 18);
+        ctx.fillStyle = CONFIG.COLORS.HUD_MUTED;
+        ctx.font = "500 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          "A/D Move  •  SPACE Jump  •  Mouse+LMB Scan  •  Wheel/Q-E Range  •  R Restart  •  P Pause",
+          w / 2,
+          h - 11
         );
       }
 
