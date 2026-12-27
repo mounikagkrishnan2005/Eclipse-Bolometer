@@ -171,6 +171,20 @@
       return angle;
     }
 
+    function getShadowZoneAt(x, y) {
+      for (const zone of state.shadowZones) {
+        if (
+          x >= zone.x &&
+          x <= zone.x + zone.width &&
+          y >= zone.y &&
+          y <= zone.y + zone.height
+        ) {
+          return zone;
+        }
+      }
+      return { kind: "penumbra", scanSpeed: 1.0, sensitivity: 1.0 };
+    }
+
     function updateHeatSources(dt) {
       const p = state.player;
       const b = state.bolometer;
@@ -185,10 +199,12 @@
         const dist = Math.hypot(dx, dy);
         const angleDiff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - b.aimAngle));
         const inBeam = b.scanning && dist <= b.range && angleDiff <= spread;
+        const zone = getShadowZoneAt(hs.x, hs.y);
 
         if (inBeam) {
-          hs.reveal = Math.min(1, hs.reveal + 0.85 * dt);
-          liveReading += hs.intensity * (1 - dist / (b.range * 1.2));
+          hs.reveal = Math.min(1, hs.reveal + 0.85 * zone.scanSpeed * dt);
+          liveReading +=
+            hs.intensity * zone.sensitivity * (1 - dist / (b.range * 1.2));
           if (hs.reveal >= 1 && !hs.detected) {
             hs.detected = true;
             state.score += 100;
@@ -474,6 +490,18 @@
       ctx.restore();
     }
 
+    function renderShadowRegions() {
+      for (const zone of state.shadowZones) {
+        if (zone.kind === "umbra") {
+          ctx.fillStyle = "rgba(3, 4, 12, 0.56)";
+          ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+        } else {
+          ctx.fillStyle = "rgba(42, 32, 82, 0.22)";
+          ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+        }
+      }
+    }
+
     function renderHeatSources() {
       for (const hs of state.heatSources) {
         if (hs.reveal <= 0.01) {
@@ -649,6 +677,7 @@
     function render() {
       renderSky();
       renderObservatoryBackground();
+      renderShadowRegions();
       renderPlatforms();
       renderHeatSources();
       renderScanningBeam();
