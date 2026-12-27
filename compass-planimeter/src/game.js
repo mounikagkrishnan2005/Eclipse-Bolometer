@@ -42,6 +42,8 @@
     planimeter: {
       x: 160,
       y: 160,
+      vx: 0,
+      vy: 0,
       angle: 0,
       armLength: 64,
       wheelRadius: 8,
@@ -49,6 +51,7 @@
       active: false,
       colliding: false,
     },
+    keys: {},
     particles: [],
     pointer: { x: 0, y: 0, active: false },
     toastTimer: 0,
@@ -381,8 +384,27 @@
   function update(dt) {
     state.time += dt;
 
-    // Update azimuth-needle planimeter rotation, wheel spin, and collision
+    // Update azimuth-needle planimeter position (WASD/Arrows), rotation, wheel spin, and collision
     const pm = state.planimeter;
+    let ix = 0;
+    let iy = 0;
+    if (state.keys['ArrowLeft'] || state.keys['KeyA']) ix -= 1;
+    if (state.keys['ArrowRight'] || state.keys['KeyD']) ix += 1;
+    if (state.keys['ArrowUp'] || state.keys['KeyW']) iy -= 1;
+    if (state.keys['ArrowDown'] || state.keys['KeyS']) iy += 1;
+    if (ix !== 0 || iy !== 0) {
+      const len = Math.hypot(ix, iy);
+      ix /= len;
+      iy /= len;
+    }
+    const speed = 220;
+    const accel = Math.min(1, dt * 12);
+    pm.vx += (ix * speed - pm.vx) * accel;
+    pm.vy += (iy * speed - pm.vy) * accel;
+    pm.x = Math.max(28, Math.min(state.width - 28, pm.x + pm.vx * dt));
+    pm.y = Math.max(28, Math.min(state.height - 28, pm.y + pm.vy * dt));
+    pm.wheelSpin += Math.hypot(pm.vx, pm.vy) * dt * 0.08;
+
     if (state.pointer.active && state.status === 'playing') {
       const targetAngle = Math.atan2(state.pointer.y - pm.y, state.pointer.x - pm.x);
       let diff = targetAngle - pm.angle;
@@ -779,6 +801,14 @@
     }
 
     // Tracing stylus tip
+    if (pm.active) {
+      const pulse = 8 + Math.sin(state.time * 6) * 2;
+      ctx.beginPath();
+      ctx.arc(pm.armLength, 0, pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(61, 156, 168, 0.75)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
     ctx.beginPath();
     ctx.arc(pm.armLength, 0, 5, 0, Math.PI * 2);
     ctx.fillStyle = pm.colliding ? '#d9534f' : '#f0c869';
@@ -852,14 +882,20 @@
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   window.addEventListener('keydown', (e) => {
+    state.keys[e.code] = true;
     if (e.code === 'Space' || e.code === 'Enter') {
       e.preventDefault();
       closeCurrentLoop();
     } else if (e.code === 'Escape') {
+      state.planimeter.active = false;
       cancelCurrentPath();
     } else if (e.key === 'r' || e.key === 'R') {
       resetGame();
     }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    state.keys[e.code] = false;
   });
 
   ui.btnClose.addEventListener('click', closeCurrentLoop);
