@@ -278,6 +278,7 @@
           p.y < e.y + e.height &&
           p.y + p.height > e.y;
         if (overlap) {
+          Eclipsr.levels.unlockNextLevel(state.level);
           state.status = "LEVEL_COMPLETE";
         }
       }
@@ -301,7 +302,8 @@
 
       if (state.status === "LEVEL_COMPLETE") {
         if (input.consumePress("Enter") || input.consumePress("Space")) {
-          const nextLevel = state.level === 1 ? 2 : 1;
+          const nextLevel =
+            state.level === 1 && Eclipsr.levels.getUnlockedLevel() >= 2 ? 2 : 1;
           resetLevel(nextLevel);
         }
         input.clearFramePresses();
