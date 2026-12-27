@@ -289,15 +289,16 @@
     function resetLevel(targetLevel = state.level) {
       state = Eclipsr.createInitialState(targetLevel);
       state.status = "PLAYING";
+      const overlay = document.getElementById("menu-overlay");
+      if (overlay) {
+        overlay.classList.add("hidden");
+      }
     }
 
     function update(dt) {
       state.elapsedTime += dt;
 
       if (state.status === "TITLE") {
-        if (input.consumePress("Enter") || input.consumePress("Space")) {
-          state.status = "PLAYING";
-        }
         input.clearFramePresses();
         return;
       }
@@ -894,23 +895,7 @@
       }
 
       if (state.status === "TITLE") {
-        ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
-        ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
-        ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
-        ctx.font = "700 40px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(
-          CONFIG.TITLE,
-          CONFIG.VIRTUAL_WIDTH / 2,
-          CONFIG.VIRTUAL_HEIGHT / 2 - 16
-        );
-        ctx.fillStyle = CONFIG.COLORS.ECLIPSE_CORONA;
-        ctx.font = "500 16px system-ui, sans-serif";
-        ctx.fillText(
-          "Press ENTER or SPACE to Start  •  WASD / Arrows to Move & Jump",
-          CONFIG.VIRTUAL_WIDTH / 2,
-          CONFIG.VIRTUAL_HEIGHT / 2 + 24
-        );
+        return;
       } else if (state.status === "PAUSED") {
         ctx.fillStyle = "rgba(7, 9, 19, 0.55)";
         ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
@@ -982,7 +967,7 @@
       global.removeEventListener("resize", resizeCanvas);
     }
 
-    return { start, stop };
+    return { start, stop, startLevel: resetLevel };
   }
 
   Eclipsr.createEngine = createEngine;

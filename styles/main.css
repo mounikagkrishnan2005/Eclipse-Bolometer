@@ -43,3 +43,115 @@ body {
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 32px rgba(255, 179, 71, 0.08);
   image-rendering: crisp-edges;
 }
+
+.menu-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 65% 28%, rgba(255, 156, 56, 0.14), rgba(4, 5, 12, 0.72) 60%);
+  pointer-events: auto;
+}
+
+.menu-overlay.hidden,
+.menu-panel.hidden {
+  display: none;
+}
+
+.menu-panel {
+  width: min(420px, 90%);
+  padding: 28px 32px;
+  background: rgba(11, 14, 29, 0.88);
+  border: 1px solid rgba(79, 246, 255, 0.35);
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7), 0 0 28px rgba(79, 246, 255, 0.12);
+  backdrop-filter: blur(6px);
+}
+
+.menu-panel.wide {
+  width: min(580px, 92%);
+  text-align: left;
+}
+
+.menu-subtitle {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: #ff9c38;
+  margin-bottom: 6px;
+}
+
+.menu-title {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #e6ecff;
+  text-shadow: 0 0 18px rgba(79, 246, 255, 0.55), 0 0 34px rgba(255, 156, 56, 0.25);
+  margin-bottom: 22px;
+}
+
+.menu-heading {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #4ff6ff;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-btn {
+  padding: 11px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e6ecff;
+  background: rgba(26, 32, 56, 0.9);
+  border: 1px solid rgba(79, 246, 255, 0.35);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.menu-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #4ff6ff;
+  background: rgba(38, 48, 82, 0.95);
+}
+
+.menu-btn.primary {
+  background: linear-gradient(135deg, rgba(79, 246, 255, 0.22), rgba(255, 156, 56, 0.2));
+  border-color: #4ff6ff;
+}
+
+.menu-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.howto-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #cfd8f6;
+}
+
+.howto-list strong {
+  color: #ff9c38;
+}
+
+.howto-list code {
+  padding: 1px 5px;
+  background: rgba(79, 246, 255, 0.12);
+  border-radius: 4px;
+  color: #4ff6ff;
+}

@@ -12,6 +12,54 @@
     Eclipsr.input.init(canvas);
     const engine = Eclipsr.createEngine(canvas);
     engine.start();
+
+    const menuMain = document.getElementById("menu-main");
+    const menuLevels = document.getElementById("menu-levels");
+    const menuHowto = document.getElementById("menu-howto");
+    const btnLvl2 = document.getElementById("btn-lvl-2");
+
+    function showPanel(panel) {
+      menuMain.classList.add("hidden");
+      menuLevels.classList.add("hidden");
+      menuHowto.classList.add("hidden");
+      panel.classList.remove("hidden");
+    }
+
+    document.getElementById("btn-play").addEventListener("click", () => {
+      engine.startLevel(1);
+    });
+
+    document.getElementById("btn-levels").addEventListener("click", () => {
+      const unlocked = Eclipsr.levels.getUnlockedLevel();
+      btnLvl2.disabled = unlocked < 2;
+      btnLvl2.textContent =
+        unlocked >= 2
+          ? "Level 2: Moving Penumbra Chamber"
+          : "Level 2: Moving Penumbra Chamber (Locked)";
+      showPanel(menuLevels);
+    });
+
+    document.getElementById("btn-howto").addEventListener("click", () => {
+      showPanel(menuHowto);
+    });
+
+    document.getElementById("btn-levels-back").addEventListener("click", () => {
+      showPanel(menuMain);
+    });
+
+    document.getElementById("btn-howto-back").addEventListener("click", () => {
+      showPanel(menuMain);
+    });
+
+    document.getElementById("btn-lvl-1").addEventListener("click", () => {
+      engine.startLevel(1);
+    });
+
+    btnLvl2.addEventListener("click", () => {
+      if (Eclipsr.levels.getUnlockedLevel() >= 2) {
+        engine.startLevel(2);
+      }
+    });
   }
 
   if (document.readyState === "loading") {

@@ -16,6 +16,41 @@
   <main class="game-shell">
     <div class="canvas-frame">
       <canvas id="game-canvas" aria-label="Eclipsr Bolometer 2D Platformer"></canvas>
+
+      <div id="menu-overlay" class="menu-overlay">
+        <div id="menu-main" class="menu-panel">
+          <p class="menu-subtitle">OBSERVATORY THERMAL SURVEY</p>
+          <h1 class="menu-title">ECLIPSE BOLOMETER</h1>
+          <div class="menu-actions">
+            <button id="btn-play" class="menu-btn primary">Play Game</button>
+            <button id="btn-levels" class="menu-btn">Level Select</button>
+            <button id="btn-howto" class="menu-btn">How to Play</button>
+          </div>
+        </div>
+
+        <div id="menu-levels" class="menu-panel hidden">
+          <h2 class="menu-heading">SELECT CHAMBER</h2>
+          <div class="menu-actions">
+            <button id="btn-lvl-1" class="menu-btn primary">Level 1: Tutorial Chamber</button>
+            <button id="btn-lvl-2" class="menu-btn">Level 2: Moving Penumbra Chamber</button>
+            <button id="btn-levels-back" class="menu-btn subtle">Back</button>
+          </div>
+        </div>
+
+        <div id="menu-howto" class="menu-panel wide hidden">
+          <h2 class="menu-heading">HOW TO PLAY</h2>
+          <ul class="howto-list">
+            <li><strong>Keyboard Controls:</strong> Move with <code>A / D</code> or <code>Arrow Keys</code>, jump with <code>Space / W / Up</code>, pause with <code>P / Esc</code>, and restart with <code>R</code>.</li>
+            <li><strong>Mouse Aiming &amp; Scanning:</strong> Aim the bolometer with your mouse, hold <code>Left Click</code> to scan, and adjust range with <code>Mouse Wheel</code> or <code>Q / E</code>.</li>
+            <li><strong>Thermal Mapping:</strong> Hold the beam over hidden heat sources to reveal and map them, unlocking the Observatory Exit.</li>
+            <li><strong>Unstable Floor Tiles:</strong> Cracked tiles trigger a 2-second countdown when stepped on before collapsing.</li>
+            <li><strong>Moving Solar Penumbras:</strong> Sweeping <em>Penumbra</em> zones boost scan speed, while dark <em>Umbra</em> zones dampen detection.</li>
+          </ul>
+          <div class="menu-actions">
+            <button id="btn-howto-back" class="menu-btn primary">Back</button>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
 </body>
