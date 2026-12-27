@@ -39,6 +39,16 @@
     gridRows: 0,
     gridCells: [],
     hoveredCell: null,
+    planimeter: {
+      x: 160,
+      y: 160,
+      angle: 0,
+      armLength: 64,
+      wheelRadius: 8,
+      wheelSpin: 0,
+      active: false,
+      colliding: false,
+    },
     particles: [],
     pointer: { x: 0, y: 0, active: false },
     toastTimer: 0,
@@ -169,6 +179,10 @@
     }
 
     buildTerritoryGrid();
+    state.planimeter.x = Math.round(state.width * 0.5);
+    state.planimeter.y = Math.round(state.height * 0.5);
+    state.planimeter.angle = -Math.PI * 0.25;
+    state.planimeter.colliding = false;
   }
 
   function buildTerritoryGrid() {
@@ -366,6 +380,26 @@
 
   function update(dt) {
     state.time += dt;
+
+    // Update azimuth-needle planimeter rotation, wheel spin, and collision
+    const pm = state.planimeter;
+    if (state.pointer.active && state.status === 'playing') {
+      const targetAngle = Math.atan2(state.pointer.y - pm.y, state.pointer.x - pm.x);
+      let diff = targetAngle - pm.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      pm.angle += diff * Math.min(1, dt * 10);
+      pm.wheelSpin += Math.abs(diff) * 2.5;
+    }
+    const tipX = pm.x + Math.cos(pm.angle) * pm.armLength;
+    const tipY = pm.y + Math.sin(pm.angle) * pm.armLength;
+    const margin = 19;
+    const outOfBounds =
+      tipX < margin || tipX > state.width - margin || tipY < margin || tipY > state.height - margin;
+    const hitsHazard = state.hazards.some(
+      (hz) => distance({ x: tipX, y: tipY }, hz) <= hz.radius || distance(pm, hz) <= hz.radius
+    );
+    pm.colliding = outOfBounds || hitsHazard;
 
     if (state.toastTimer > 0) {
       state.toastTimer -= dt;
@@ -701,6 +735,92 @@
     }
   }
 
+  function drawPlanimeter() {
+    const pm = state.planimeter;
+    ctx.save();
+    ctx.translate(pm.x, pm.y);
+    ctx.rotate(pm.angle);
+
+    // Tracing arm (tapered brass bar)
+    ctx.beginPath();
+    ctx.moveTo(0, -3.5);
+    ctx.lineTo(pm.armLength, -1.5);
+    ctx.lineTo(pm.armLength, 1.5);
+    ctx.lineTo(0, 3.5);
+    ctx.closePath();
+    ctx.fillStyle = '#d4a64a';
+    ctx.fill();
+    ctx.strokeStyle = '#6e4e18';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Boundary / integrating wheels (perpendicular to arm)
+    for (const side of [-1, 1]) {
+      const wy = side * 14;
+      ctx.save();
+      ctx.translate(18, wy);
+      ctx.beginPath();
+      ctx.arc(0, 0, pm.wheelRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#9c7429';
+      ctx.fill();
+      ctx.strokeStyle = '#f0c869';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Rotating spoke
+      ctx.rotate(pm.wheelSpin * side);
+      ctx.beginPath();
+      ctx.moveTo(-pm.wheelRadius + 2, 0);
+      ctx.lineTo(pm.wheelRadius - 2, 0);
+      ctx.strokeStyle = '#0c1b2a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Tracing stylus tip
+    ctx.beginPath();
+    ctx.arc(pm.armLength, 0, 5, 0, Math.PI * 2);
+    ctx.fillStyle = pm.colliding ? '#d9534f' : '#f0c869';
+    ctx.fill();
+    ctx.strokeStyle = '#0c1b2a';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Azimuth needle (forward gold, tail navy/crimson)
+    ctx.beginPath();
+    ctx.moveTo(28, 0);
+    ctx.lineTo(0, -4);
+    ctx.lineTo(0, 4);
+    ctx.closePath();
+    ctx.fillStyle = pm.colliding ? '#d9534f' : '#f0c869';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(-20, 0);
+    ctx.lineTo(0, -3);
+    ctx.lineTo(0, 3);
+    ctx.closePath();
+    ctx.fillStyle = '#1b4d5c';
+    ctx.fill();
+
+    // Central brass pivot hub
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#d4a64a';
+    ctx.fill();
+    ctx.strokeStyle = '#6e4e18';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#0c1b2a';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, state.width, state.height);
     drawSeaChartBackground();
@@ -712,6 +832,7 @@
     drawNodes();
     drawCurrentPath();
     drawParticles();
+    drawPlanimeter();
     drawCompassRose(state.width - 72, state.height - 72, 36);
   }
 
