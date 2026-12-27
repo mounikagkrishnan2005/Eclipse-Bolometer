@@ -226,6 +226,22 @@
       b.reading = b.scanning ? Math.min(b.maxReading, liveReading) : 0;
     }
 
+    function updateShadowZones(dt) {
+      for (const zone of state.shadowZones) {
+        if (!zone.vx) {
+          continue;
+        }
+        zone.x += zone.vx * dt;
+        if (zone.x <= zone.minX) {
+          zone.x = zone.minX;
+          zone.vx = Math.abs(zone.vx);
+        } else if (zone.x >= zone.maxX) {
+          zone.x = zone.maxX;
+          zone.vx = -Math.abs(zone.vx);
+        }
+      }
+    }
+
     function updateUnstableTiles(dt) {
       for (const plat of state.platforms) {
         if (plat.kind !== "unstable" || !plat.triggered || plat.removed) {
@@ -272,6 +288,7 @@
 
       updatePlayer(dt);
       updateBolometer(dt);
+      updateShadowZones(dt);
       updateHeatSources(dt);
       updateUnstableTiles(dt);
       input.clearFramePresses();
@@ -555,13 +572,25 @@
 
     function renderShadowRegions() {
       for (const zone of state.shadowZones) {
+        const grad = ctx.createLinearGradient(
+          zone.x,
+          0,
+          zone.x + zone.width,
+          0
+        );
         if (zone.kind === "umbra") {
-          ctx.fillStyle = "rgba(3, 4, 12, 0.56)";
-          ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+          grad.addColorStop(0, "rgba(3, 4, 12, 0)");
+          grad.addColorStop(0.18, "rgba(3, 4, 12, 0.58)");
+          grad.addColorStop(0.82, "rgba(3, 4, 12, 0.58)");
+          grad.addColorStop(1, "rgba(3, 4, 12, 0)");
         } else {
-          ctx.fillStyle = "rgba(42, 32, 82, 0.22)";
-          ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+          grad.addColorStop(0, "rgba(42, 32, 82, 0)");
+          grad.addColorStop(0.15, "rgba(42, 32, 82, 0.28)");
+          grad.addColorStop(0.85, "rgba(42, 32, 82, 0.28)");
+          grad.addColorStop(1, "rgba(42, 32, 82, 0)");
         }
+        ctx.fillStyle = grad;
+        ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
       }
     }
 

@@ -68,9 +68,30 @@
         { id: "hs-6", x: 480, y: 294, radius: 13, intensity: 22.0, reveal: 0, detected: false },
       ],
       shadowZones: [
-        { kind: "umbra", x: 0, y: 255, width: 320, height: 237, scanSpeed: 0.45, sensitivity: 0.5 },
-        { kind: "penumbra", x: 320, y: 255, width: 320, height: 237, scanSpeed: 1.25, sensitivity: 1.2 },
-        { kind: "penumbra", x: 640, y: 120, width: 320, height: 372, scanSpeed: 1.25, sensitivity: 1.2 },
+        {
+          kind: "umbra",
+          x: 40,
+          y: 255,
+          width: 260,
+          height: 237,
+          vx: 36,
+          minX: 0,
+          maxX: 700,
+          scanSpeed: 0.45,
+          sensitivity: 0.5,
+        },
+        {
+          kind: "penumbra",
+          x: 300,
+          y: 120,
+          width: 300,
+          height: 372,
+          vx: -48,
+          minX: 0,
+          maxX: 660,
+          scanSpeed: 1.35,
+          sensitivity: 1.25,
+        },
       ],
     };
   }
