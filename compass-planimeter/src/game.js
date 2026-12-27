@@ -1126,28 +1126,97 @@
     ctx.fillText(degText, pm.x, pm.y + 42);
   }
 
-  function drawClimateHUD() {
+  function drawNavigationHUD() {
     const cl = state.climate;
     const isExp = cl.phase === 'expansion';
-    const boxW = 228;
-    const boxX = state.width - boxW - 22;
-    const boxY = 24;
+    const pm = state.planimeter;
+    const capturedNodes = state.nodes.filter((n) => n.captured).length;
 
-    ctx.fillStyle = 'rgba(12, 27, 42, 0.86)';
-    ctx.fillRect(boxX, boxY, boxW, 28);
-    ctx.strokeStyle = isExp ? 'rgba(240, 200, 105, 0.7)' : 'rgba(61, 156, 168, 0.7)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(boxX, boxY, boxW, 28);
+    let liveCells = 0;
+    if (state.currentPath.length >= 3) {
+      liveCells =
+        Math.round(
+          ((polygonArea(state.currentPath) * cl.scale) / (CELL_SIZE * CELL_SIZE)) * 100
+        ) / 100;
+    }
+    const accuracyDiff = Math.abs(liveCells - state.levelTargetCells);
+    const onTarget = state.currentPath.length >= 3 && accuracyDiff <= state.toleranceCells;
 
-    ctx.fillStyle = isExp ? '#f0c869' : '#4aa3a8';
+    const boxW = 310;
+    const boxH = 88;
+    const boxX = state.width - boxW - 20;
+    const boxY = 20;
+
+    ctx.fillStyle = 'rgba(10, 23, 36, 0.90)';
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.strokeStyle = pm.stormBlocked ? '#d9534f' : 'rgba(212, 166, 74, 0.75)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+    ctx.fillStyle = '#f0c869';
     ctx.font = 'bold 11px monospace';
     ctx.textAlign = 'left';
-    const phaseLabel = isExp ? 'EXPANSION' : 'CONTRACTION';
+    ctx.fillText(`LVL ${state.level}`, boxX + 10, boxY + 18);
+
+    for (let i = 0; i < state.levelObjectives.length; i++) {
+      const px = boxX + 64 + i * 16;
+      const py = boxY + 14;
+      ctx.beginPath();
+      ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.fillStyle =
+        i < state.objectiveIndex ? '#2a9d8f' : i === state.objectiveIndex ? '#f0c869' : '#1b3850';
+      ctx.fill();
+      ctx.strokeStyle = '#d4a64a';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = pm.stormBlocked ? '#ff6b6b' : '#4aa3a8';
     ctx.fillText(
-      `${phaseLabel} | ${cl.temperature.toFixed(1)}°C | ${Math.ceil(cl.timer)}s`,
-      boxX + 10,
+      pm.stormBlocked ? '⚠ STORM BLOCK' : '☀ CLEAR',
+      boxX + boxW - 10,
       boxY + 18
     );
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f2e5c6';
+    ctx.font = '11px monospace';
+    const calcText = state.currentPath.length >= 3 ? `${liveCells.toFixed(1)}c` : '--';
+    ctx.fillText(
+      `TGT:${state.levelTargetCells.toFixed(1)}c  CALC:${calcText}`,
+      boxX + 10,
+      boxY + 38
+    );
+    ctx.textAlign = 'right';
+    ctx.fillStyle = onTarget ? '#2a9d8f' : '#b8a98a';
+    ctx.fillText(
+      `NODES:${capturedNodes}/${state.nodes.length}  AZ:${String(pm.azimuthDeg).padStart(3, '0')}°`,
+      boxX + boxW - 10,
+      boxY + 38
+    );
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = isExp ? '#f0c869' : '#4aa3a8';
+    ctx.fillText(
+      `${isExp ? 'EXPANSION' : 'CONTRACTION'}  ${cl.temperature.toFixed(1)}°C  ${Math.ceil(cl.timer)}s`,
+      boxX + 10,
+      boxY + 58
+    );
+
+    const barW = boxW - 20;
+    const pct = Math.max(0, Math.min(1, cl.timer / cl.duration));
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.fillRect(boxX + 10, boxY + 66, barW, 6);
+    ctx.fillStyle = isExp ? '#f0c869' : '#4aa3a8';
+    ctx.fillRect(boxX + 10, boxY + 66, barW * pct, 6);
+
+    if (state.currentPath.length >= 3) {
+      ctx.fillStyle = onTarget ? '#2a9d8f' : '#f0c869';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(onTarget ? '✓ IN TARGET RANGE' : 'ADJUST BOUNDARY', boxX + boxW - 10, boxY + 82);
+    }
   }
 
   function drawStorms() {
@@ -1208,7 +1277,7 @@
     drawParticles();
     drawPlanimeter();
     drawCompassRose(state.width - 72, state.height - 72, 36);
-    drawClimateHUD();
+    drawNavigationHUD();
   }
 
   let lastTime = performance.now();
