@@ -180,8 +180,48 @@
       return angle;
     }
 
+    function spawnParticles(x, y, color, count, speed = 70, gravity = 180) {
+      if (state.particles.length > 120) return;
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const mag = speed * (0.4 + Math.random() * 0.6);
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * mag,
+          vy: Math.sin(angle) * mag - 25,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          size: 1.8 + Math.random() * 2,
+          color,
+          gravity,
+        });
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          state.particles.splice(i, 1);
+          continue;
+        }
+        pt.vy += pt.gravity * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+      }
+
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const sw = state.shockwaves[i];
+        sw.life -= dt;
+        sw.radius += 95 * dt;
+        if (sw.life <= 0) {
+          state.shockwaves.splice(i, 1);
+        }
+      }
+    }
     function getShadowZoneAt(x, y) {
-      for (const zone of state.shadowZones) {
         if (
           x >= zone.x &&
           x <= zone.x + zone.width &&
@@ -214,11 +254,16 @@
           hs.reveal = Math.min(1, hs.reveal + 0.85 * zone.scanSpeed * dt);
           liveReading +=
             hs.intensity * zone.sensitivity * (1 - dist / (b.range * 1.2));
+          if (Math.random() < 0.25) {
+            spawnParticles(hs.x, hs.y, "#ff9c38", 1, 28, -30);
+          }
           if (hs.reveal >= 1 && !hs.detected) {
             hs.detected = true;
             state.score += 100;
             state.feedbackText = `✓ THERMAL SOURCE MAPPED (+100)`;
             state.feedbackTimer = 2.0;
+            spawnParticles(hs.x, hs.y, "#4ff6ff", 14, 110, 60);
+            state.shockwaves.push({ x: hs.x, y: hs.y, radius: hs.radius, life: 0.45, maxLife: 0.45 });
           }
         } else if (!hs.detected) {
           hs.reveal = Math.max(0, hs.reveal - 0.25 * dt);
@@ -229,7 +274,7 @@
     }
 
     function updateShadowZones(dt) {
-      for (const zone of state.shadowZones) {
+    function getShadowZoneAt(x, y) {
         if (!zone.vx) {
           continue;
         }
@@ -253,6 +298,7 @@
         if (plat.timer <= 0) {
           plat.timer = 0;
           plat.removed = true;
+          spawnParticles(plat.x + plat.width / 2, plat.y + 8, "#ff9c38", 12, 95, 320);
         }
       }
     }
@@ -385,6 +431,7 @@
       updateShadowZones(dt);
       updateHeatSources(dt);
       updateUnstableTiles(dt);
+      updateParticles(dt);
       updateTutorialAndExit();
       if (state.feedbackTimer > 0) {
         state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
@@ -669,7 +716,7 @@
     }
 
     function renderShadowRegions() {
-      for (const zone of state.shadowZones) {
+    function getShadowZoneAt(x, y) {
         const grad = ctx.createLinearGradient(
           zone.x,
           0,
@@ -760,6 +807,25 @@
           ctx.arc(hs.x, hs.y, hs.radius + 5, startAngle, endAngle);
           ctx.stroke();
         }
+      }
+    }
+
+    function renderParticles() {
+      for (const pt of state.particles) {
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      }
+      ctx.globalAlpha = 1;
+
+      for (const sw of state.shockwaves) {
+        const alpha = Math.max(0, sw.life / sw.maxLife);
+        ctx.strokeStyle = `rgba(79, 246, 255, ${alpha.toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        ctx.stroke();
       }
     }
 
@@ -985,6 +1051,7 @@
       renderPlatforms();
       renderExit();
       renderHeatSources();
+      renderParticles();
       renderScanningBeam();
       renderPlayer();
       renderCrosshair();

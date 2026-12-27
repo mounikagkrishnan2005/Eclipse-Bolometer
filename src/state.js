@@ -48,6 +48,8 @@
       })),
       heatSources: cfg.createHeatSources(),
       shadowZones: cfg.createHazards(),
+      particles: [],
+      shockwaves: [],
       exit: {
         x: cfg.exit.x,
         y: cfg.exit.y,
