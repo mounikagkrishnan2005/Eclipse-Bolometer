@@ -13,9 +13,15 @@
     PLAYER: {
       WIDTH: 28,
       HEIGHT: 42,
-      MOVE_SPEED: 300,
+      MOVE_SPEED: 310,
+      ACCEL: 2200,
+      AIR_ACCEL: 1500,
+      FRICTION: 2400,
+      AIR_DRAG: 900,
       JUMP_VELOCITY: -620,
       MAX_FALL_SPEED: 900,
+      COYOTE_TIME: 0.1,
+      JUMP_BUFFER: 0.1,
     },
     COLORS: {
       SKY_TOP: "#04050c",

@@ -21,6 +21,8 @@
         width: Eclipsr.CONFIG.PLAYER.WIDTH,
         height: Eclipsr.CONFIG.PLAYER.HEIGHT,
         onGround: false,
+        coyoteTimer: 0,
+        jumpBufferTimer: 0,
         facing: 1,
         animState: "idle", // "idle" | "walk" | "jump"
         animTimer: 0,

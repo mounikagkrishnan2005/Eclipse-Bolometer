@@ -33,36 +33,66 @@
 
     function updatePlayer(dt) {
       const p = state.player;
+      const cfg = CONFIG.PLAYER;
       const moveLeft = input.isDown("ArrowLeft") || input.isDown("KeyA");
       const moveRight = input.isDown("ArrowRight") || input.isDown("KeyD");
+      const jumpHeld =
+        input.isDown("Space") ||
+        input.isDown("ArrowUp") ||
+        input.isDown("KeyW");
       const jumpPressed =
         input.consumePress("Space") ||
         input.consumePress("ArrowUp") ||
         input.consumePress("KeyW");
 
-      p.vx = 0;
-      if (moveLeft) {
-        p.vx -= CONFIG.PLAYER.MOVE_SPEED;
-        p.facing = -1;
-      }
-      if (moveRight) {
-        p.vx += CONFIG.PLAYER.MOVE_SPEED;
-        p.facing = 1;
+      // Horizontal acceleration & friction
+      const dir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+      if (dir !== 0) {
+        p.facing = dir;
+        const accel = p.onGround ? cfg.ACCEL : cfg.AIR_ACCEL;
+        p.vx += dir * accel * dt;
+        if (Math.abs(p.vx) > cfg.MOVE_SPEED) {
+          p.vx = dir * cfg.MOVE_SPEED;
+        }
+      } else {
+        const decel = (p.onGround ? cfg.FRICTION : cfg.AIR_DRAG) * dt;
+        if (Math.abs(p.vx) <= decel) {
+          p.vx = 0;
+        } else {
+          p.vx -= Math.sign(p.vx) * decel;
+        }
       }
 
-      if (jumpPressed && p.onGround) {
-        p.vy = CONFIG.PLAYER.JUMP_VELOCITY;
+      // Coyote time & jump buffer for beginner-friendly responsiveness
+      p.coyoteTimer = p.onGround ? cfg.COYOTE_TIME : Math.max(0, p.coyoteTimer - dt);
+      p.jumpBufferTimer = jumpPressed
+        ? cfg.JUMP_BUFFER
+        : Math.max(0, p.jumpBufferTimer - dt);
+
+      if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
+        p.vy = cfg.JUMP_VELOCITY;
         p.onGround = false;
+        p.coyoteTimer = 0;
+        p.jumpBufferTimer = 0;
       }
 
-      p.vy = Math.min(
-        p.vy + CONFIG.GRAVITY * dt,
-        CONFIG.PLAYER.MAX_FALL_SPEED
-      );
+      // Variable jump height when releasing jump early
+      if (!jumpHeld && p.vy < -180) {
+        p.vy *= 0.55;
+      }
 
-      // Horizontal movement & world bounds
+      // Gravity
+      p.vy = Math.min(p.vy + CONFIG.GRAVITY * dt, cfg.MAX_FALL_SPEED);
+
+      // Horizontal movement & world boundaries
       p.x += p.vx * dt;
-      p.x = Math.max(0, Math.min(CONFIG.VIRTUAL_WIDTH - p.width, p.x));
+      if (p.x <= 0) {
+        p.x = 0;
+        p.vx = 0;
+      } else if (p.x >= CONFIG.VIRTUAL_WIDTH - p.width) {
+        p.x = CONFIG.VIRTUAL_WIDTH - p.width;
+        p.vx = 0;
+      }
 
       // Vertical movement & platform collisions
       const prevBottom = p.y + p.height;
@@ -84,7 +114,7 @@
       // Update animation state & timer
       if (!p.onGround) {
         p.animState = "jump";
-      } else if (Math.abs(p.vx) > 1) {
+      } else if (Math.abs(p.vx) > 12) {
         p.animState = "walk";
       } else {
         p.animState = "idle";
