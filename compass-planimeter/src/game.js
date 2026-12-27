@@ -20,6 +20,27 @@
   const SNAP_RADIUS = 16;
   const AREA_SCALE = 0.05; // Converts pixel^2 to survey units
 
+  const LEVEL_CONFIGS = {
+    1: {
+      objectives: [3.0, 5.0, 4.0],
+      tolerance: 1.0,
+      nodeCount: 6,
+      stormCount: 0,
+      climateDuration: 15,
+      expScale: 1.12,
+      conScale: 0.88,
+    },
+    2: {
+      objectives: [4.5, 6.5, 8.0, 5.5],
+      tolerance: 1.0,
+      nodeCount: 10,
+      stormCount: 2,
+      climateDuration: 9,
+      expScale: 1.22,
+      conScale: 0.80,
+    },
+  };
+
   const state = {
     width: 0,
     height: 0,
@@ -27,6 +48,7 @@
     area: 0,
     targetArea: 1200,
     level: 1,
+    completedObjectivesByLevel: {},
     levelObjectives: [3.0, 5.0, 4.0],
     objectiveIndex: 0,
     levelTargetCells: 3.0,
@@ -303,15 +325,22 @@
 
   function advanceToNextLevel() {
     state.level += 1;
+    const cfg = LEVEL_CONFIGS[state.level] || LEVEL_CONFIGS[2];
     state.exitUnlocked = false;
-    state.objectiveIndex = 0;
-    state.levelObjectives = [4.5, 6.5, 8.0, 5.5];
-    state.levelTargetCells = state.levelObjectives[0];
-    state.climate.duration = 9;
-    state.climate.timer = 9;
+    state.objectiveIndex = state.completedObjectivesByLevel[state.level] || 0;
+    state.levelObjectives = [...cfg.objectives];
+    state.toleranceCells = cfg.tolerance;
+    state.levelTargetCells =
+      state.levelObjectives[Math.min(state.objectiveIndex, state.levelObjectives.length - 1)];
+    state.climate.duration = cfg.climateDuration;
+    state.climate.timer = cfg.climateDuration;
+    state.climate.phase = 'expansion';
+    state.climate.scale = 1.0;
     state.ink = state.maxInk;
     state.polygons = [];
     state.currentPath = [];
+    state.particles = [];
+    state.planimeter.active = false;
     generateMap();
     syncHUD();
     showToast(`Level ${state.level}: Shifting Declination Storms & Rapid Thermal Cycles!`, 3.5);
@@ -405,6 +434,10 @@
     state.currentPath = [];
     state.turn += 1;
     state.objectiveIndex += 1;
+    state.completedObjectivesByLevel[state.level] = Math.max(
+      state.completedObjectivesByLevel[state.level] || 0,
+      state.objectiveIndex
+    );
     if (state.objectiveIndex >= state.levelObjectives.length) {
       state.exitUnlocked = true;
       showToast(`All ${state.levelObjectives.length} objectives complete! Press Space or Close Loop for Level ${state.level + 1}.`, 4.0);
