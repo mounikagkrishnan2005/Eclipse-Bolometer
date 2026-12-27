@@ -5,8 +5,14 @@
 
   const keys = Object.create(null);
   const justPressed = Object.create(null);
+  const mouse = {
+    x: 480,
+    y: 270,
+    down: false,
+    wheelDelta: 0,
+  };
 
-  function initInput() {
+  function initInput(canvas) {
     global.addEventListener("keydown", (event) => {
       const code = event.code;
       if (
@@ -32,7 +38,44 @@
       for (const code of Object.keys(keys)) {
         keys[code] = false;
       }
+      mouse.down = false;
     });
+
+    if (canvas) {
+      const updateMousePos = (event) => {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) {
+          return;
+        }
+        mouse.x =
+          ((event.clientX - rect.left) / rect.width) *
+          Eclipsr.CONFIG.VIRTUAL_WIDTH;
+        mouse.y =
+          ((event.clientY - rect.top) / rect.height) *
+          Eclipsr.CONFIG.VIRTUAL_HEIGHT;
+      };
+
+      canvas.addEventListener("mousemove", updateMousePos);
+      canvas.addEventListener("mousedown", (event) => {
+        if (event.button === 0) {
+          updateMousePos(event);
+          mouse.down = true;
+        }
+      });
+      global.addEventListener("mouseup", (event) => {
+        if (event.button === 0) {
+          mouse.down = false;
+        }
+      });
+      canvas.addEventListener(
+        "wheel",
+        (event) => {
+          event.preventDefault();
+          mouse.wheelDelta += event.deltaY;
+        },
+        { passive: false }
+      );
+    }
   }
 
   function isDown(code) {
@@ -53,10 +96,18 @@
     }
   }
 
+  function consumeWheelDelta() {
+    const delta = mouse.wheelDelta;
+    mouse.wheelDelta = 0;
+    return delta;
+  }
+
   Eclipsr.input = {
     init: initInput,
     isDown,
     consumePress,
     clearFramePresses,
+    mouse,
+    consumeWheelDelta,
   };
 })(window);

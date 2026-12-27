@@ -137,6 +137,34 @@
       p.animTimer += dt;
     }
 
+    function updateBolometer(dt) {
+      const p = state.player;
+      const b = state.bolometer;
+      const originX = p.x + p.width / 2;
+      const originY = p.y + p.height - 22;
+
+      b.aimAngle = Math.atan2(input.mouse.y - originY, input.mouse.x - originX);
+      b.scanning = input.mouse.down;
+
+      // Face toward the mouse cursor when aiming/scanning
+      if (Math.abs(input.mouse.x - originX) > 4) {
+        p.facing = input.mouse.x >= originX ? 1 : -1;
+      }
+
+      // Adjust scanning range via mouse wheel or Q/E keys
+      const wheel = input.consumeWheelDelta();
+      if (wheel !== 0) {
+        b.range -= Math.sign(wheel) * 20;
+      }
+      if (input.isDown("KeyE")) {
+        b.range += 140 * dt;
+      }
+      if (input.isDown("KeyQ")) {
+        b.range -= 140 * dt;
+      }
+      b.range = Math.max(b.minRange, Math.min(b.maxRange, b.range));
+    }
+
     function update(dt) {
       state.elapsedTime += dt;
 
@@ -158,6 +186,7 @@
       }
 
       updatePlayer(dt);
+      updateBolometer(dt);
       input.clearFramePresses();
     }
 
@@ -374,11 +403,12 @@
       ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
       ctx.fillRect(1, -38, 7, 4);
 
-      // Arm + Handheld Umbra-Penumbra Bolometer
-      const armTilt = isJumping ? -0.25 : isWalking ? Math.sin(t * 14) * 0.12 : 0;
+      // Arm + Handheld Umbra-Penumbra Bolometer (aimed toward mouse cursor)
+      const localAim =
+        p.facing === 1 ? state.bolometer.aimAngle : Math.PI - state.bolometer.aimAngle;
       ctx.save();
       ctx.translate(3, -22);
-      ctx.rotate(armTilt);
+      ctx.rotate(localAim);
 
       // Forearm
       ctx.fillStyle = "#dce6ff";
@@ -407,12 +437,81 @@
       ctx.restore();
     }
 
+    function renderScanningBeam() {
+      const b = state.bolometer;
+      if (!b.scanning || state.status !== "PLAYING") {
+        return;
+      }
+
+      const p = state.player;
+      const originX = p.x + p.width / 2;
+      const originY = p.y + p.height - 22;
+      const spread = 0.22; // ~25 deg cone
+
+      ctx.save();
+      ctx.translate(originX, originY);
+      ctx.rotate(b.aimAngle);
+
+      const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, b.range);
+      grad.addColorStop(0, "rgba(79, 246, 255, 0.48)");
+      grad.addColorStop(0.65, "rgba(79, 246, 255, 0.16)");
+      grad.addColorStop(1, "rgba(255, 156, 56, 0)");
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(16, 0);
+      ctx.arc(0, 0, b.range, -spread, spread);
+      ctx.closePath();
+      ctx.fill();
+
+      // Center guide ray
+      ctx.strokeStyle = "rgba(79, 246, 255, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(16, 0);
+      ctx.lineTo(b.range, 0);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function renderCrosshair() {
+      if (state.status !== "PLAYING") {
+        return;
+      }
+      const mx = input.mouse.x;
+      const my = input.mouse.y;
+      const active = state.bolometer.scanning;
+
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.strokeStyle = active ? CONFIG.COLORS.PLAYER_ACCENT : CONFIG.COLORS.PLAYER_FILL;
+      ctx.lineWidth = 1.5;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, active ? 11 : 8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Crosshair ticks
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(-5, 0);
+      ctx.moveTo(5, 0);
+      ctx.lineTo(14, 0);
+      ctx.moveTo(0, -14);
+      ctx.lineTo(0, -5);
+      ctx.moveTo(0, 5);
+      ctx.lineTo(0, 14);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function renderHUD() {
       ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
       ctx.font = "600 14px system-ui, sans-serif";
       ctx.textAlign = "left";
       ctx.fillText(
-        `BOLOMETER: ${state.bolometer.reading.toFixed(1)} W/m²`,
+        `BOLOMETER: ${state.bolometer.reading.toFixed(1)} W/m²  •  RANGE: ${Math.round(state.bolometer.range)}px`,
         20,
         28
       );
@@ -451,7 +550,9 @@
       renderSky();
       renderObservatoryBackground();
       renderPlatforms();
+      renderScanningBeam();
       renderPlayer();
+      renderCrosshair();
       renderHUD();
     }
 

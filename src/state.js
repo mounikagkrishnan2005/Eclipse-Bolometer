@@ -12,6 +12,11 @@
       bolometer: {
         reading: 42.0,
         maxReading: 100.0,
+        aimAngle: 0,
+        scanning: false,
+        range: 220,
+        minRange: 120,
+        maxRange: 380,
       },
       player: {
         x: 120,

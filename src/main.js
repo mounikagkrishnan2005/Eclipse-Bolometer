@@ -9,7 +9,7 @@
       return;
     }
 
-    Eclipsr.input.init();
+    Eclipsr.input.init(canvas);
     const engine = Eclipsr.createEngine(canvas);
     engine.start();
   }
