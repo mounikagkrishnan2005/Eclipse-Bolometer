@@ -57,6 +57,7 @@
     maxInk: 1400,
     ink: 1400,
     turn: 1,
+    maxTurns: 8,
     status: 'playing', // 'playing' | 'won' | 'lost'
     polygons: [],
     currentPath: [],
@@ -440,7 +441,9 @@
     );
     if (state.objectiveIndex >= state.levelObjectives.length) {
       state.exitUnlocked = true;
-      showToast(`All ${state.levelObjectives.length} objectives complete! Press Space or Close Loop for Level ${state.level + 1}.`, 4.0);
+      showOutcomeScreen(state.level >= 2 ? 'final_victory' : 'level_complete');
+    } else if (state.turn > state.maxTurns || state.ink < 20) {
+      showOutcomeScreen('gameover');
     } else {
       state.levelTargetCells = state.levelObjectives[state.objectiveIndex];
       showToast(
@@ -1304,6 +1307,7 @@
       state.planimeter.active = false;
       cancelCurrentPath();
     } else if (e.key === 'r' || e.key === 'R') {
+      outcomeModalEl.classList.add('hidden');
       resetGame();
     }
   });
@@ -1346,7 +1350,45 @@
   const tutTitle = document.getElementById('tut-title');
   const tutBody = document.getElementById('tut-body');
 
-  function renderTutorialStep() {
+  const outcomeModalEl = document.getElementById('outcome-modal');
+  const outcomeKicker = document.getElementById('outcome-kicker');
+  const outcomeTitle = document.getElementById('outcome-title');
+  const outcomeBody = document.getElementById('outcome-body');
+  const btnOutcomeNext = document.getElementById('btn-outcome-next');
+
+  function showOutcomeScreen(type) {
+    state.status = type === 'gameover' ? 'lost' : 'won';
+    if (type === 'level_complete') {
+      outcomeKicker.textContent = `Level ${state.level} Cleared`;
+      outcomeTitle.textContent = 'LEVEL COMPLETE';
+      outcomeBody.textContent = `All ${state.levelObjectives.length} territory objectives enclosed! Total Score: ${state.area}.`;
+      btnOutcomeNext.style.display = 'inline-block';
+    } else if (type === 'final_victory') {
+      outcomeKicker.textContent = 'Master Cartographer';
+      outcomeTitle.textContent = 'FINAL VICTORY';
+      outcomeBody.textContent = `You conquered all sea charts and braved the declination storms! Final Score: ${state.area}.`;
+      btnOutcomeNext.style.display = 'none';
+    } else {
+      outcomeKicker.textContent = 'Expedition Failed';
+      outcomeTitle.textContent = 'GAME OVER';
+      outcomeBody.textContent = `You ran out of ${state.turn > state.maxTurns ? 'survey attempts' : 'cartography ink'}. Press R or Restart to try again.`;
+      btnOutcomeNext.style.display = 'none';
+    }
+    outcomeModalEl.classList.remove('hidden');
+  }
+
+  btnOutcomeNext.addEventListener('click', () => {
+    outcomeModalEl.classList.add('hidden');
+    advanceToNextLevel();
+  });
+  document.getElementById('btn-outcome-restart').addEventListener('click', () => {
+    outcomeModalEl.classList.add('hidden');
+    resetGame();
+  });
+  document.getElementById('btn-outcome-menu').addEventListener('click', () => {
+    outcomeModalEl.classList.add('hidden');
+    mainMenuEl.classList.remove('hidden');
+  });
     const step = TUTORIAL_STEPS[tutorialStep];
     tutStepLabel.textContent = `Step ${tutorialStep + 1} of ${TUTORIAL_STEPS.length}`;
     tutTitle.textContent = step.title;
