@@ -80,6 +80,16 @@
           p.onGround = true;
         }
       }
+
+      // Update animation state & timer
+      if (!p.onGround) {
+        p.animState = "jump";
+      } else if (Math.abs(p.vx) > 1) {
+        p.animState = "walk";
+      } else {
+        p.animState = "idle";
+      }
+      p.animTimer += dt;
     }
 
     function update(dt) {
@@ -243,13 +253,88 @@
 
     function renderPlayer() {
       const p = state.player;
-      ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
-      ctx.fillRect(p.x, p.y, p.width, p.height);
+      const t = p.animTimer;
+      const isWalking = p.animState === "walk";
+      const isJumping = p.animState === "jump";
 
-      // Visor / facing indicator
-      ctx.fillStyle = CONFIG.COLORS.PLAYER_ACCENT;
-      const visorX = p.facing > 0 ? p.x + p.width - 10 : p.x + 2;
-      ctx.fillRect(visorX, p.y + 8, 8, 6);
+      // Subtle vertical bob for idle/walk
+      const bodyBob = isWalking
+        ? Math.abs(Math.sin(t * 14)) * -2.5
+        : p.animState === "idle"
+          ? Math.sin(t * 3) * 1.2
+          : 0;
+
+      const stride = isWalking ? Math.sin(t * 14) * 5 : 0;
+
+      ctx.save();
+      // Anchor at player center-bottom for clean directional mirroring
+      ctx.translate(p.x + p.width / 2, p.y + p.height);
+      ctx.scale(p.facing, 1);
+
+      // Legs / boots
+      ctx.fillStyle = "#161b30";
+      if (isJumping) {
+        ctx.fillRect(-8, -11, 6, 9);
+        ctx.fillRect(2, -13, 6, 8);
+      } else {
+        ctx.fillRect(-7 + stride * 0.6, -10, 6, 10);
+        ctx.fillRect(1 - stride * 0.6, -10, 6, 10);
+      }
+
+      // Scientist lab coat & torso
+      ctx.save();
+      ctx.translate(0, bodyBob);
+
+      ctx.fillStyle = "#dce6ff";
+      ctx.fillRect(-10, -30, 20, 21);
+
+      // Coat lapel / inner suit
+      ctx.fillStyle = "#263052";
+      ctx.fillRect(-3, -29, 7, 16);
+
+      // Head
+      ctx.fillStyle = "#ffd7b5";
+      ctx.fillRect(-7, -41, 14, 11);
+
+      // Hair / cap
+      ctx.fillStyle = "#1d2238";
+      ctx.fillRect(-8, -43, 16, 4);
+
+      // Glowing cyan observatory goggles
+      ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
+      ctx.fillRect(1, -38, 7, 4);
+
+      // Arm + Handheld Umbra-Penumbra Bolometer
+      const armTilt = isJumping ? -0.25 : isWalking ? Math.sin(t * 14) * 0.12 : 0;
+      ctx.save();
+      ctx.translate(3, -22);
+      ctx.rotate(armTilt);
+
+      // Forearm
+      ctx.fillStyle = "#dce6ff";
+      ctx.fillRect(0, -2, 10, 5);
+
+      // Bolometer body
+      ctx.fillStyle = "#2b355c";
+      ctx.fillRect(8, -5, 9, 10);
+
+      // Parabolic sensor dish (facing forward)
+      ctx.strokeStyle = CONFIG.COLORS.PLAYER_ACCENT;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(19, 0, 6, -Math.PI * 0.45, Math.PI * 0.45);
+      ctx.stroke();
+
+      // Umbra-Penumbra glowing core indicator
+      const pulse = 0.65 + 0.35 * Math.sin(t * 6);
+      ctx.fillStyle = `rgba(79, 246, 255, ${pulse.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(18, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      ctx.restore();
+      ctx.restore();
     }
 
     function renderHUD() {

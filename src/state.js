@@ -22,6 +22,8 @@
         height: Eclipsr.CONFIG.PLAYER.HEIGHT,
         onGround: false,
         facing: 1,
+        animState: "idle", // "idle" | "walk" | "jump"
+        animTimer: 0,
       },
       platforms: [
         // Main observatory floor
