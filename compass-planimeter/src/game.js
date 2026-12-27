@@ -380,6 +380,27 @@
     const row = Math.floor(pt.y / CELL_SIZE);
     state.hoveredCell =
       state.gridCells.find((c) => c.col === col && c.row === row) || null;
+
+    // Boundary wheel tracing: capture mouse movement into coordinate points
+    if (state.planimeter.active && state.status === 'playing') {
+      if (state.currentPath.length === 0) {
+        state.currentPath.push(pt);
+      } else {
+        const first = state.currentPath[0];
+        if (state.currentPath.length >= 4 && distance(pt, first) <= SNAP_RADIUS) {
+          state.planimeter.active = false;
+          closeCurrentLoop();
+          return;
+        }
+        const last = state.currentPath[state.currentPath.length - 1];
+        const segLen = distance(last, pt);
+        if (segLen >= 18 && segLen <= state.ink) {
+          state.currentPath.push(pt);
+          state.ink -= segLen;
+          syncHUD();
+        }
+      }
+    }
   }
 
   function update(dt) {
@@ -706,14 +727,18 @@
   function drawCurrentPath() {
     if (state.currentPath.length === 0) return;
 
+    ctx.save();
     ctx.beginPath();
     state.currentPath.forEach((p, idx) => {
       if (idx === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
     });
-    ctx.strokeStyle = '#38bdf8';
+    ctx.shadowColor = '#f0c869';
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = '#f0c869';
     ctx.lineWidth = 2.5;
     ctx.stroke();
+    ctx.restore();
 
     // Preview segment to pointer
     if (state.pointer.active && state.status === 'playing') {
