@@ -13,7 +13,91 @@
     btnClose: document.getElementById('btn-close-loop'),
     btnCancel: document.getElementById('btn-cancel'),
     btnReset: document.getElementById('btn-reset'),
+    btnMute: document.getElementById('btn-mute'),
   };
+
+  // Zero-dependency Web Audio API synthesizer & subtle nautical ambient music
+  const SoundEngine = (() => {
+    let actx = null;
+    let muted = false;
+    let musicStarted = false;
+    let masterGain = null;
+
+    function ensureCtx() {
+      if (!actx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        actx = new AudioCtx();
+        masterGain = actx.createGain();
+        masterGain.gain.value = muted ? 0 : 0.25;
+        masterGain.connect(actx.destination);
+      }
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    }
+
+    function tone(freq, dur, type = 'sine', vol = 0.2, slideTo = null) {
+      if (muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, c.currentTime);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, c.currentTime + dur);
+      g.gain.setValueAtTime(vol, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start();
+      osc.stop(c.currentTime + dur);
+    }
+
+    function startMusic() {
+      if (musicStarted || muted) return;
+      const c = ensureCtx();
+      if (!c) return;
+      musicStarted = true;
+      [110, 164.81, 220].forEach((f) => {
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        g.gain.value = 0.035;
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start();
+      });
+    }
+
+    return {
+      startMusic,
+      toggleMute() {
+        muted = !muted;
+        if (masterGain) masterGain.gain.value = muted ? 0 : 0.25;
+        if (!muted) startMusic();
+        return muted;
+      },
+      playTick: () => tone(620, 0.04, 'triangle', 0.08, 480),
+      playSuccess: () => {
+        tone(523.25, 0.16, 'sine', 0.22);
+        setTimeout(() => tone(659.25, 0.22, 'sine', 0.22), 90);
+      },
+      playError: () => tone(160, 0.22, 'sawtooth', 0.16, 110),
+      playPhaseShift: () => tone(330, 0.35, 'sine', 0.15, 440),
+      playStormWarning: () => tone(130, 0.28, 'triangle', 0.18, 95),
+      playLevelComplete: () => {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+          setTimeout(() => tone(f, 0.25, 'sine', 0.22), i * 110)
+        );
+      },
+      playGameOver: () => {
+        [330, 261.63, 196].forEach((f, i) =>
+          setTimeout(() => tone(f, 0.28, 'triangle', 0.2), i * 140)
+        );
+      },
+    };
+  })();
 
   const GRID_SIZE = 32;
   const CELL_SIZE = 48;
@@ -390,6 +474,7 @@
       state.currentPath = [];
       state.turn += 1;
       syncHUD();
+      SoundEngine.playError();
       showToast(
         `Off target: ${gridUnits} cells (Need ${state.levelTargetCells.toFixed(1)} ±${state.toleranceCells}). 0 pts.`
       );
@@ -443,10 +528,13 @@
       state.exitUnlocked = true;
       const cen = polygonCentroid(pts);
       spawnParticles(cen.x, cen.y, '#f0c869', 26);
+      SoundEngine.playLevelComplete();
       showOutcomeScreen(state.level >= 2 ? 'final_victory' : 'level_complete');
     } else if (state.turn > state.maxTurns || state.ink < 20) {
+      SoundEngine.playGameOver();
       showOutcomeScreen('gameover');
     } else {
+      SoundEngine.playSuccess();
       state.levelTargetCells = state.levelObjectives[state.objectiveIndex];
       showToast(
         `Objective ${state.objectiveIndex}/${state.levelObjectives.length} complete (+${totalGain} pts)! Next target: ${state.levelTargetCells.toFixed(1)} cells.`
@@ -566,6 +654,7 @@
     if (cl.timer <= 0) {
       cl.phase = cl.phase === 'expansion' ? 'contraction' : 'expansion';
       cl.timer = cl.duration;
+      SoundEngine.playPhaseShift();
       showToast(
         cl.phase === 'expansion'
           ? 'Thermal Expansion — Territory boundaries expanding'
@@ -1351,6 +1440,10 @@
   ui.btnClose.addEventListener('click', closeCurrentLoop);
   ui.btnCancel.addEventListener('click', cancelCurrentPath);
   ui.btnReset.addEventListener('click', resetGame);
+  ui.btnMute.addEventListener('click', () => {
+    const isMuted = SoundEngine.toggleMute();
+    ui.btnMute.textContent = isMuted ? '🔇' : '🔊';
+  });
 
   const TUTORIAL_STEPS = [
     {
@@ -1428,6 +1521,7 @@
   }
 
   function startLevelFromMenu(lvl) {
+    SoundEngine.startMusic();
     mainMenuEl.classList.add('hidden');
     state.level = lvl;
     resetGame();
