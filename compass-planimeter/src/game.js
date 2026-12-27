@@ -45,6 +45,7 @@
       vx: 0,
       vy: 0,
       angle: 0,
+      azimuthDeg: 0,
       armLength: 64,
       wheelRadius: 8,
       wheelSpin: 0,
@@ -405,7 +406,16 @@
     pm.y = Math.max(28, Math.min(state.height - 28, pm.y + pm.vy * dt));
     pm.wheelSpin += Math.hypot(pm.vx, pm.vy) * dt * 0.08;
 
-    if (state.pointer.active && state.status === 'playing') {
+    // Keyboard-based angle adjustments (Q/E) or mouse-driven aiming
+    let manualRot = 0;
+    if (state.keys['KeyQ'] || state.keys['BracketLeft']) manualRot -= 1;
+    if (state.keys['KeyE'] || state.keys['BracketRight']) manualRot += 1;
+
+    if (manualRot !== 0 && state.status === 'playing') {
+      const delta = manualRot * 1.8 * dt;
+      pm.angle += delta;
+      pm.wheelSpin += Math.abs(delta) * 2.5;
+    } else if (state.pointer.active && state.status === 'playing') {
       const targetAngle = Math.atan2(state.pointer.y - pm.y, state.pointer.x - pm.x);
       let diff = targetAngle - pm.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -413,6 +423,7 @@
       pm.angle += diff * Math.min(1, dt * 10);
       pm.wheelSpin += Math.abs(diff) * 2.5;
     }
+    pm.azimuthDeg = Math.round((((pm.angle * 180) / Math.PI + 90) % 360 + 360) % 360);
     const tipX = pm.x + Math.cos(pm.angle) * pm.armLength;
     const tipY = pm.y + Math.sin(pm.angle) * pm.armLength;
     const margin = 19;
@@ -619,6 +630,18 @@
     ctx.fillText('W', -r - 10, 0);
 
     ctx.restore();
+
+    // Upright azimuth degree readout (0-360°)
+    const degText = `${String(pm.azimuthDeg).padStart(3, '0')}°`;
+    ctx.fillStyle = 'rgba(12, 27, 42, 0.85)';
+    ctx.fillRect(pm.x - 19, pm.y + 30, 38, 16);
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.65)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(pm.x - 19, pm.y + 30, 38, 16);
+    ctx.fillStyle = '#f0c869';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(degText, pm.x, pm.y + 42);
   }
 
   function drawPolygons() {
@@ -761,7 +784,34 @@
     const pm = state.planimeter;
     ctx.save();
     ctx.translate(pm.x, pm.y);
+
+    // Compass reference ring around central pivot
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      const r1 = i % 3 === 0 ? 21 : 23;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a) * 26, Math.sin(a) * 26);
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(240, 200, 105, 0.7)' : 'rgba(212, 166, 74, 0.35)';
+      ctx.stroke();
+    }
+
     ctx.rotate(pm.angle);
+
+    // Directional sightline indicator
+    ctx.beginPath();
+    ctx.moveTo(pm.armLength + 6, 0);
+    ctx.lineTo(pm.armLength + 34, 0);
+    ctx.strokeStyle = pm.colliding ? 'rgba(217, 83, 79, 0.75)' : 'rgba(240, 200, 105, 0.55)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
 
     // Tracing arm (tapered brass bar)
     ctx.beginPath();
@@ -849,6 +899,18 @@
     ctx.fill();
 
     ctx.restore();
+
+    // Upright azimuth degree readout (0-360°)
+    const degText = `${String(pm.azimuthDeg).padStart(3, '0')}°`;
+    ctx.fillStyle = 'rgba(12, 27, 42, 0.85)';
+    ctx.fillRect(pm.x - 19, pm.y + 30, 38, 16);
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.65)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(pm.x - 19, pm.y + 30, 38, 16);
+    ctx.fillStyle = '#f0c869';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(degText, pm.x, pm.y + 42);
   }
 
   function render() {
