@@ -1,0 +1,471 @@
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+
+  const ui = {
+    area: document.getElementById('stat-area'),
+    target: document.getElementById('stat-target'),
+    ink: document.getElementById('stat-ink'),
+    turn: document.getElementById('stat-turn'),
+    toast: document.getElementById('status-toast'),
+    btnClose: document.getElementById('btn-close-loop'),
+    btnCancel: document.getElementById('btn-cancel'),
+    btnReset: document.getElementById('btn-reset'),
+  };
+
+  const GRID_SIZE = 32;
+  const SNAP_RADIUS = 16;
+  const AREA_SCALE = 0.05; // Converts pixel^2 to survey units
+
+  const state = {
+    width: 0,
+    height: 0,
+    dpr: 1,
+    area: 0,
+    targetArea: 1200,
+    maxInk: 1400,
+    ink: 1400,
+    turn: 1,
+    status: 'playing', // 'playing' | 'won' | 'lost'
+    polygons: [],
+    currentPath: [],
+    nodes: [],
+    hazards: [],
+    particles: [],
+    pointer: { x: 0, y: 0, active: false },
+    toastTimer: 0,
+    time: 0,
+  };
+
+  function showToast(message, duration = 2.2) {
+    ui.toast.textContent = message;
+    ui.toast.classList.add('visible');
+    state.toastTimer = duration;
+  }
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.width = Math.max(320, Math.floor(rect.width));
+    state.height = Math.max(240, Math.floor(rect.height));
+
+    canvas.width = Math.floor(state.width * state.dpr);
+    canvas.height = Math.floor(state.height * state.dpr);
+    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+  }
+
+  function distance(a, b) {
+    return Math.hypot(b.x - a.x, b.y - a.y);
+  }
+
+  function polygonArea(points) {
+    let sum = 0;
+    for (let i = 0; i < points.length; i++) {
+      const p1 = points[i];
+      const p2 = points[(i + 1) % points.length];
+      sum += p1.x * p2.y - p2.x * p1.y;
+    }
+    return Math.abs(sum) * 0.5;
+  }
+
+  function polygonCentroid(points) {
+    let x = 0;
+    let y = 0;
+    for (const p of points) {
+      x += p.x;
+      y += p.y;
+    }
+    return { x: x / points.length, y: y / points.length };
+  }
+
+  function pointInPolygon(pt, points) {
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const xi = points[i].x;
+      const yi = points[i].y;
+      const xj = points[j].x;
+      const yj = points[j].y;
+      const intersect =
+        yi > pt.y !== yj > pt.y &&
+        pt.x < ((xj - xi) * (pt.y - yi)) / (yj - yi + 1e-9) + xi;
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function spawnParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const speed = 40 + Math.random() * 90;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.6 + Math.random() * 0.4,
+        maxLife: 1,
+        color,
+      });
+    }
+  }
+
+  function generateMap() {
+    state.nodes = [];
+    state.hazards = [];
+    const pad = 64;
+    const w = Math.max(200, state.width - pad * 2);
+    const h = Math.max(160, state.height - pad * 2);
+
+    for (let i = 0; i < 6; i++) {
+      state.nodes.push({
+        x: pad + Math.random() * w,
+        y: pad + Math.random() * h,
+        radius: 10,
+        bonus: 150,
+        captured: false,
+      });
+    }
+
+    for (let i = 0; i < 3; i++) {
+      state.hazards.push({
+        x: pad + Math.random() * w,
+        y: pad + Math.random() * h,
+        radius: 26 + Math.random() * 14,
+      });
+    }
+  }
+
+  function resetGame() {
+    state.area = 0;
+    state.ink = state.maxInk;
+    state.turn = 1;
+    state.status = 'playing';
+    state.polygons = [];
+    state.currentPath = [];
+    state.particles = [];
+    generateMap();
+    syncHUD();
+    showToast('New survey started. Plot a closed loop!');
+  }
+
+  function syncHUD() {
+    ui.area.textContent = Math.round(state.area).toLocaleString();
+    ui.target.textContent = state.targetArea.toLocaleString();
+    const inkPct = Math.max(0, Math.round((state.ink / state.maxInk) * 100));
+    ui.ink.textContent = `${inkPct}%`;
+    ui.turn.textContent = String(state.turn);
+  }
+
+  function closeCurrentLoop() {
+    if (state.status !== 'playing') return;
+    if (state.currentPath.length < 3) {
+      showToast('Plot at least 3 vertices to close a loop.');
+      return;
+    }
+
+    const first = state.currentPath[0];
+    const last = state.currentPath[state.currentPath.length - 1];
+    const closingCost = distance(last, first);
+
+    if (closingCost > state.ink) {
+      showToast('Not enough ink to close this loop!');
+      return;
+    }
+
+    state.ink -= closingCost;
+    const pts = [...state.currentPath];
+    const rawArea = polygonArea(pts);
+    let surveyArea = Math.round(rawArea * AREA_SCALE);
+
+    // Check hazard overlap
+    const hitsHazard = state.hazards.some((hz) => pointInPolygon(hz, pts));
+    if (hitsHazard) {
+      surveyArea = Math.round(surveyArea * 0.5);
+      showToast('Rival interference! Area halved.');
+    }
+
+    // Check captured resource nodes
+    let bonus = 0;
+    for (const node of state.nodes) {
+      if (!node.captured && pointInPolygon(node, pts)) {
+        node.captured = true;
+        bonus += node.bonus;
+        spawnParticles(node.x, node.y, '#f59e0b', 18);
+      }
+    }
+
+    const totalGain = surveyArea + bonus;
+    state.area += totalGain;
+    state.polygons.push({
+      points: pts,
+      area: totalGain,
+      centroid: polygonCentroid(pts),
+      hazard: hitsHazard,
+    });
+    state.currentPath = [];
+    state.turn += 1;
+
+    if (state.area >= state.targetArea) {
+      state.status = 'won';
+      showToast(`Survey complete! Target reached in ${state.turn - 1} turns.`, 4);
+    } else if (state.ink < 40) {
+      state.status = 'lost';
+      showToast('Out of ink! Press Reset to try again.', 4);
+    } else if (bonus > 0) {
+      showToast(`+${totalGain} area (+${bonus} node bonus)!`);
+    } else if (!hitsHazard) {
+      showToast(`+${totalGain} area surveyed.`);
+    }
+
+    syncHUD();
+  }
+
+  function cancelCurrentPath() {
+    if (state.currentPath.length === 0) return;
+    // Refund ink for unclosed segments
+    for (let i = 1; i < state.currentPath.length; i++) {
+      state.ink = Math.min(
+        state.maxInk,
+        state.ink + distance(state.currentPath[i - 1], state.currentPath[i])
+      );
+    }
+    state.currentPath = [];
+    syncHUD();
+    showToast('Path cancelled.');
+  }
+
+  function getCanvasPoint(evt) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: evt.clientX - rect.left,
+      y: evt.clientY - rect.top,
+    };
+  }
+
+  function handlePointerDown(evt) {
+    if (evt.button === 2) {
+      cancelCurrentPath();
+      return;
+    }
+    if (state.status !== 'playing') return;
+
+    const pt = getCanvasPoint(evt);
+
+    // Snap to start vertex to close loop
+    if (state.currentPath.length >= 3 && distance(pt, state.currentPath[0]) <= SNAP_RADIUS) {
+      closeCurrentLoop();
+      return;
+    }
+
+    if (state.currentPath.length > 0) {
+      const prev = state.currentPath[state.currentPath.length - 1];
+      const segLen = distance(prev, pt);
+      if (segLen < 8) return;
+      if (segLen > state.ink) {
+        showToast('Not enough ink for that segment!');
+        return;
+      }
+      state.ink -= segLen;
+    }
+
+    state.currentPath.push(pt);
+    spawnParticles(pt.x, pt.y, '#38bdf8', 6);
+    syncHUD();
+  }
+
+  function handlePointerMove(evt) {
+    const pt = getCanvasPoint(evt);
+    state.pointer.x = pt.x;
+    state.pointer.y = pt.y;
+    state.pointer.active = true;
+  }
+
+  function update(dt) {
+    state.time += dt;
+
+    if (state.toastTimer > 0) {
+      state.toastTimer -= dt;
+      if (state.toastTimer <= 0) {
+        ui.toast.classList.remove('visible');
+      }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      p.life -= dt;
+      if (p.life <= 0) {
+        state.particles.splice(i, 1);
+      }
+    }
+  }
+
+  function drawGrid() {
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= state.width; x += GRID_SIZE) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, state.height);
+    }
+    for (let y = 0; y <= state.height; y += GRID_SIZE) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(state.width, y);
+    }
+    ctx.stroke();
+  }
+
+  function drawPolygons() {
+    for (const poly of state.polygons) {
+      ctx.beginPath();
+      poly.points.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+
+      ctx.fillStyle = poly.hazard
+        ? 'rgba(244, 63, 94, 0.16)'
+        : 'rgba(16, 185, 129, 0.18)';
+      ctx.fill();
+
+      ctx.strokeStyle = poly.hazard ? '#f43f5e' : '#10b981';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#e6eef8';
+      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`+${poly.area}`, poly.centroid.x, poly.centroid.y);
+    }
+  }
+
+  function drawHazards() {
+    for (const hz of state.hazards) {
+      const pulse = 1 + Math.sin(state.time * 2.5) * 0.06;
+      ctx.beginPath();
+      ctx.arc(hz.x, hz.y, hz.radius * pulse, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.14)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  function drawNodes() {
+    for (const node of state.nodes) {
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+      ctx.fillStyle = node.captured ? '#10b981' : '#f59e0b';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#0b1320';
+      ctx.stroke();
+
+      if (!node.captured) {
+        ctx.fillStyle = '#f59e0b';
+        ctx.font = '600 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`+${node.bonus}`, node.x, node.y - 15);
+      }
+    }
+  }
+
+  function drawCurrentPath() {
+    if (state.currentPath.length === 0) return;
+
+    ctx.beginPath();
+    state.currentPath.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Preview segment to pointer
+    if (state.pointer.active && state.status === 'playing') {
+      const last = state.currentPath[state.currentPath.length - 1];
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y);
+      ctx.lineTo(state.pointer.x, state.pointer.y);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Draw vertices
+    state.currentPath.forEach((p, idx) => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, idx === 0 ? 6 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = idx === 0 ? '#f59e0b' : '#38bdf8';
+      ctx.fill();
+    });
+  }
+
+  function drawParticles() {
+    for (const p of state.particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, state.width, state.height);
+    drawGrid();
+    drawHazards();
+    drawPolygons();
+    drawNodes();
+    drawCurrentPath();
+    drawParticles();
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // Event bindings
+  window.addEventListener('resize', resizeCanvas);
+  canvas.addEventListener('pointerdown', handlePointerDown);
+  canvas.addEventListener('pointermove', handlePointerMove);
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      closeCurrentLoop();
+    } else if (e.code === 'Escape') {
+      cancelCurrentPath();
+    } else if (e.key === 'r' || e.key === 'R') {
+      resetGame();
+    }
+  });
+
+  ui.btnClose.addEventListener('click', closeCurrentLoop);
+  ui.btnCancel.addEventListener('click', cancelCurrentPath);
+  ui.btnReset.addEventListener('click', resetGame);
+
+  // Initialize
+  resizeCanvas();
+  resetGame();
+  requestAnimationFrame(loop);
+})();

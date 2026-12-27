@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Compass Planimeter — 2D Strategy Game</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud-bar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">⌖</span>
+        <h1>Compass Planimeter</h1>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <span class="label">Surveyed Area</span>
+          <span id="stat-area" class="value">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">Target</span>
+          <span id="stat-target" class="value">1,200</span>
+        </div>
+        <div class="stat">
+          <span class="label">Ink</span>
+          <span id="stat-ink" class="value">100%</span>
+        </div>
+        <div class="stat">
+          <span class="label">Turn</span>
+          <span id="stat-turn" class="value">1</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btn-close-loop" class="btn btn-primary" title="Close current polygon (Enter/Space)">Close Loop</button>
+        <button id="btn-cancel" class="btn" title="Cancel current path (Esc)">Cancel</button>
+        <button id="btn-reset" class="btn" title="Restart survey (R)">Reset</button>
+      </div>
+    </header>
+
+    <main class="canvas-wrap">
+      <canvas id="game-canvas" aria-label="Compass Planimeter tactical map"></canvas>
+      <div id="status-toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+
+    <footer class="help-bar">
+      <span>Click/Tap to plot compass vertices • Click start node or press <kbd>Space</kbd> to close &amp; measure area • <kbd>Esc</kbd> to cancel • <kbd>R</kbd> to reset</span>
+    </footer>
+  </div>
+
+  <script src="src/game.js"></script>
+</body>
+</html>
