@@ -165,6 +165,42 @@
       b.range = Math.max(b.minRange, Math.min(b.maxRange, b.range));
     }
 
+    function normalizeAngle(angle) {
+      while (angle > Math.PI) angle -= Math.PI * 2;
+      while (angle < -Math.PI) angle += Math.PI * 2;
+      return angle;
+    }
+
+    function updateHeatSources(dt) {
+      const p = state.player;
+      const b = state.bolometer;
+      const originX = p.x + p.width / 2;
+      const originY = p.y + p.height - 22;
+      const spread = 0.22;
+      let liveReading = 0;
+
+      for (const hs of state.heatSources) {
+        const dx = hs.x - originX;
+        const dy = hs.y - originY;
+        const dist = Math.hypot(dx, dy);
+        const angleDiff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - b.aimAngle));
+        const inBeam = b.scanning && dist <= b.range && angleDiff <= spread;
+
+        if (inBeam) {
+          hs.reveal = Math.min(1, hs.reveal + 0.85 * dt);
+          liveReading += hs.intensity * (1 - dist / (b.range * 1.2));
+          if (hs.reveal >= 1 && !hs.detected) {
+            hs.detected = true;
+            state.score += 100;
+          }
+        } else if (!hs.detected) {
+          hs.reveal = Math.max(0, hs.reveal - 0.25 * dt);
+        }
+      }
+
+      b.reading = b.scanning ? Math.min(b.maxReading, liveReading) : 0;
+    }
+
     function update(dt) {
       state.elapsedTime += dt;
 
@@ -187,6 +223,7 @@
 
       updatePlayer(dt);
       updateBolometer(dt);
+      updateHeatSources(dt);
       input.clearFramePresses();
     }
 
@@ -437,6 +474,41 @@
       ctx.restore();
     }
 
+    function renderHeatSources() {
+      for (const hs of state.heatSources) {
+        if (hs.reveal <= 0.01) {
+          continue;
+        }
+
+        const alpha = hs.reveal;
+        const pulse = 1 + 0.12 * Math.sin(state.elapsedTime * 5 + hs.x);
+        const outerR = hs.radius * 1.9 * pulse;
+
+        const glow = ctx.createRadialGradient(hs.x, hs.y, 2, hs.x, hs.y, outerR);
+        glow.addColorStop(0, `rgba(255, 156, 56, ${(0.9 * alpha).toFixed(2)})`);
+        glow.addColorStop(0.5, `rgba(255, 94, 56, ${(0.45 * alpha).toFixed(2)})`);
+        glow.addColorStop(1, "rgba(255, 156, 56, 0)");
+
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(hs.x, hs.y, outerR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 220, 140, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(hs.x, hs.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (hs.detected) {
+          ctx.strokeStyle = "rgba(79, 246, 255, 0.85)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(hs.x, hs.y, hs.radius + 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+
     function renderScanningBeam() {
       const b = state.bolometer;
       if (!b.scanning || state.status !== "PLAYING") {
@@ -550,6 +622,7 @@
       renderSky();
       renderObservatoryBackground();
       renderPlatforms();
+      renderHeatSources();
       renderScanningBeam();
       renderPlayer();
       renderCrosshair();

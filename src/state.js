@@ -55,6 +55,14 @@
         radius: (i % 3) * 0.55 + 0.7,
         twinkleOffset: i * 0.65,
       })),
+      heatSources: [
+        { id: "hs-1", x: 147, y: 445, radius: 14, intensity: 24.5, reveal: 0, detected: false },
+        { id: "hs-2", x: 813, y: 445, radius: 14, intensity: 28.0, reveal: 0, detected: false },
+        { id: "hs-3", x: 145, y: 356, radius: 13, intensity: 19.2, reveal: 0, detected: false },
+        { id: "hs-4", x: 790, y: 215, radius: 15, intensity: 31.4, reveal: 0, detected: false },
+        { id: "hs-5", x: 480, y: 142, radius: 16, intensity: 36.8, reveal: 0, detected: false },
+        { id: "hs-6", x: 480, y: 294, radius: 13, intensity: 22.0, reveal: 0, detected: false },
+      ],
     };
   }
 
