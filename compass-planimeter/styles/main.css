@@ -198,3 +198,82 @@ kbd {
     display: none;
   }
 }
+
+.menu-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(22, 56, 72, 0.88), rgba(9, 23, 36, 0.96));
+  z-index: 20;
+  overflow: hidden;
+}
+
+.menu-overlay.hidden {
+  display: none;
+}
+
+.menu-compass-bg {
+  position: absolute;
+  font-size: 26rem;
+  color: rgba(212, 166, 74, 0.08);
+  animation: spinCompass 48s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes spinCompass {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.menu-card {
+  position: relative;
+  max-width: 480px;
+  width: 90%;
+  padding: 2rem 1.75rem;
+  background: rgba(16, 36, 54, 0.94);
+  border: 2px solid var(--gold);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+  border-radius: 10px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.menu-kicker {
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.menu-title {
+  font-size: 1.85rem;
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+
+.menu-subtitle {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.menu-buttons,
+.level-buttons {
+  display: flex;
+  gap: 0.65rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.level-select {
+  margin-top: 0.4rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(212, 166, 74, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

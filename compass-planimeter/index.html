@@ -41,6 +41,39 @@
     <main class="canvas-wrap">
       <canvas id="game-canvas" aria-label="Compass Planimeter tactical map"></canvas>
       <div id="status-toast" class="toast" role="status" aria-live="polite"></div>
+
+      <div id="main-menu" class="menu-overlay">
+        <div class="menu-compass-bg" aria-hidden="true">⌖</div>
+        <div class="menu-card">
+          <div class="menu-kicker">Nautical Cartography Strategy</div>
+          <h2 class="menu-title">COMPASS PLANIMETER</h2>
+          <p class="menu-subtitle">Chart the antique seas, trace exact territory boundaries, and brave shifting declination storms.</p>
+          <div class="menu-buttons">
+            <button id="btn-play" class="btn btn-primary">Play Game</button>
+            <button id="btn-how-to-play" class="btn">How to Play</button>
+          </div>
+          <div class="level-select">
+            <span class="label">Select Sea Chart</span>
+            <div class="level-buttons">
+              <button id="btn-lvl-1" class="btn">Level 1: Calm Harbor</button>
+              <button id="btn-lvl-2" class="btn">Level 2: Stormy Archipelago</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tutorial-modal" class="menu-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tut-title">
+        <div class="menu-card tutorial-card">
+          <div class="menu-kicker" id="tut-step-label">Step 1 of 5</div>
+          <h3 id="tut-title" class="menu-title" style="font-size:1.35rem;">Planimeter Controls</h3>
+          <p id="tut-body" class="menu-subtitle"></p>
+          <div class="menu-buttons" style="justify-content:space-between; width:100%;">
+            <button id="btn-tut-prev" class="btn">Previous</button>
+            <button id="btn-tut-next" class="btn btn-primary">Next</button>
+            <button id="btn-tut-close" class="btn">Close</button>
+          </div>
+        </div>
+      </div>
     </main>
 
     <footer class="help-bar">

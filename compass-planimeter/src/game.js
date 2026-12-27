@@ -1316,6 +1316,69 @@
   ui.btnCancel.addEventListener('click', cancelCurrentPath);
   ui.btnReset.addEventListener('click', resetGame);
 
+  const TUTORIAL_STEPS = [
+    {
+      title: '1. Planimeter Controls',
+      body: 'Use WASD or Arrow keys to reposition the brass planimeter pivot. Move your mouse (or press Q / E) to aim the 0–360° azimuth needle. Left-click to engage or pause tracing.',
+    },
+    {
+      title: '2. Boundary Tracing',
+      body: 'With tracing engaged, guide the stylus around territory grid cells. A glowing golden line marks your path. Return to the starting node or press Space/Enter to close the loop.',
+    },
+    {
+      title: '3. Exact Area Calculation',
+      body: 'The shoelace formula converts your enclosed polygon into grid cells. Points and territory are awarded only when your enclosed area matches the level target within tolerance.',
+    },
+    {
+      title: '4. Temperature Cycles',
+      body: 'Ambient temperature alternates between Expansion (boundaries grow) and Contraction (boundaries shrink). Watch the top-right Navigation HUD timer and adjust your trace.',
+    },
+    {
+      title: '5. Declination Storms',
+      body: 'In advanced charts, swirling Declination Storms orbit along dashed paths. Overlapping a storm distorts your compass needle and temporarily blocks tracing.',
+    },
+  ];
+  let tutorialStep = 0;
+
+  const mainMenuEl = document.getElementById('main-menu');
+  const tutorialModalEl = document.getElementById('tutorial-modal');
+  const tutStepLabel = document.getElementById('tut-step-label');
+  const tutTitle = document.getElementById('tut-title');
+  const tutBody = document.getElementById('tut-body');
+
+  function renderTutorialStep() {
+    const step = TUTORIAL_STEPS[tutorialStep];
+    tutStepLabel.textContent = `Step ${tutorialStep + 1} of ${TUTORIAL_STEPS.length}`;
+    tutTitle.textContent = step.title;
+    tutBody.textContent = step.body;
+  }
+
+  function startLevelFromMenu(lvl) {
+    mainMenuEl.classList.add('hidden');
+    state.level = lvl;
+    resetGame();
+  }
+
+  document.getElementById('btn-play').addEventListener('click', () => startLevelFromMenu(1));
+  document.getElementById('btn-lvl-1').addEventListener('click', () => startLevelFromMenu(1));
+  document.getElementById('btn-lvl-2').addEventListener('click', () => startLevelFromMenu(2));
+  document.getElementById('btn-how-to-play').addEventListener('click', () => {
+    tutorialStep = 0;
+    renderTutorialStep();
+    tutorialModalEl.classList.remove('hidden');
+  });
+  document.getElementById('btn-tut-prev').addEventListener('click', () => {
+    tutorialStep = (tutorialStep - 1 + TUTORIAL_STEPS.length) % TUTORIAL_STEPS.length;
+    renderTutorialStep();
+  });
+  document.getElementById('btn-tut-next').addEventListener('click', () => {
+    tutorialStep = (tutorialStep + 1) % TUTORIAL_STEPS.length;
+    renderTutorialStep();
+  });
+  document.getElementById('btn-tut-close').addEventListener('click', () => {
+    tutorialModalEl.classList.add('hidden');
+  });
+
   // Initialize
   resizeCanvas();
   resetGame();
