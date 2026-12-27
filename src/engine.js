@@ -281,18 +281,59 @@
           p.y + p.height > e.y;
         if (overlap) {
           Eclipsr.levels.unlockNextLevel(state.level);
-          state.status = "LEVEL_COMPLETE";
+          if (state.level === 1) {
+            state.status = "LEVEL_COMPLETE";
+            showStatusOverlay(
+              "CHAMBER 1 CLEARED",
+              "LEVEL COMPLETE",
+              "All 3 thermal sources mapped!",
+              true
+            );
+          } else {
+            state.status = "FINAL_VICTORY";
+            showStatusOverlay(
+              "OBSERVATORY SURVEY COMPLETE",
+              "FINAL VICTORY",
+              `All chambers mapped! Final Score: ${state.score}`,
+              false
+            );
+          }
         }
       }
+    }
+
+    function showStatusOverlay(subtitle, title, message, showNext) {
+      const overlay = document.getElementById("status-overlay");
+      if (!overlay) return;
+      document.getElementById("status-subtitle").textContent = subtitle;
+      document.getElementById("status-title").textContent = title;
+      document.getElementById("status-message").textContent = message;
+      document.getElementById("btn-next-level").style.display = showNext
+        ? "block"
+        : "none";
+      overlay.classList.remove("hidden");
+    }
+
+    function hideOverlays() {
+      const menu = document.getElementById("menu-overlay");
+      const status = document.getElementById("status-overlay");
+      if (menu) menu.classList.add("hidden");
+      if (status) status.classList.add("hidden");
+    }
+
+    function showMainMenu() {
+      state = Eclipsr.createInitialState(1);
+      state.status = "TITLE";
+      const menu = document.getElementById("menu-overlay");
+      const status = document.getElementById("status-overlay");
+      if (status) status.classList.add("hidden");
+      if (menu) menu.classList.remove("hidden");
     }
 
     function resetLevel(targetLevel = state.level) {
       state = Eclipsr.createInitialState(targetLevel);
       state.status = "PLAYING";
-      const overlay = document.getElementById("menu-overlay");
-      if (overlay) {
-        overlay.classList.add("hidden");
-      }
+      hideOverlays();
     }
 
     function update(dt) {
@@ -303,12 +344,17 @@
         return;
       }
 
-      if (state.status === "LEVEL_COMPLETE") {
-        if (input.consumePress("Enter") || input.consumePress("Space")) {
-          const nextLevel =
-            state.level === 1 && Eclipsr.levels.getUnlockedLevel() >= 2 ? 2 : 1;
-          resetLevel(nextLevel);
-        }
+      if (input.consumePress("KeyR")) {
+        resetLevel(state.level);
+        input.clearFramePresses();
+        return;
+      }
+
+      if (
+        state.status === "LEVEL_COMPLETE" ||
+        state.status === "GAME_OVER" ||
+        state.status === "FINAL_VICTORY"
+      ) {
         input.clearFramePresses();
         return;
       }
@@ -322,8 +368,14 @@
         return;
       }
 
-      if (input.consumePress("KeyR") || state.player.y > CONFIG.VIRTUAL_HEIGHT + 40) {
-        resetLevel();
+      if (state.player.y > CONFIG.VIRTUAL_HEIGHT + 40) {
+        state.status = "GAME_OVER";
+        showStatusOverlay(
+          "SIGNAL LOST",
+          "GAME OVER",
+          "You fell outside the observatory chamber.",
+          false
+        );
         input.clearFramePresses();
         return;
       }
@@ -967,7 +1019,13 @@
       global.removeEventListener("resize", resizeCanvas);
     }
 
-    return { start, stop, startLevel: resetLevel };
+    return {
+      start,
+      stop,
+      startLevel: resetLevel,
+      showMainMenu,
+      getCurrentLevel: () => state.level,
+    };
   }
 
   Eclipsr.createEngine = createEngine;

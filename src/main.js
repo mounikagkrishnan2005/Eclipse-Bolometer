@@ -60,6 +60,19 @@
         engine.startLevel(2);
       }
     });
+
+    document.getElementById("btn-next-level").addEventListener("click", () => {
+      engine.startLevel(2);
+    });
+
+    document.getElementById("btn-restart-level").addEventListener("click", () => {
+      engine.startLevel(engine.getCurrentLevel());
+    });
+
+    document.getElementById("btn-main-menu").addEventListener("click", () => {
+      showPanel(menuMain);
+      engine.showMainMenu();
+    });
   }
 
   if (document.readyState === "loading") {
