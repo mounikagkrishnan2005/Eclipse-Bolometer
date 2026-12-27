@@ -283,8 +283,8 @@
       }
     }
 
-    function resetLevel() {
-      state = Eclipsr.createInitialState();
+    function resetLevel(targetLevel = state.level) {
+      state = Eclipsr.createInitialState(targetLevel);
       state.status = "PLAYING";
     }
 
@@ -301,7 +301,8 @@
 
       if (state.status === "LEVEL_COMPLETE") {
         if (input.consumePress("Enter") || input.consumePress("Space")) {
-          resetLevel();
+          const nextLevel = state.level === 1 ? 2 : 1;
+          resetLevel(nextLevel);
         }
         input.clearFramePresses();
         return;
@@ -785,12 +786,12 @@
       );
       ctx.fillStyle = CONFIG.COLORS.HUD_MUTED;
       ctx.fillText(
-        `SCORE: ${state.score}  •  MAPPED: ${mappedCount} / ${totalCount}`,
+        `LVL ${state.level}  •  SCORE: ${state.score}  •  MAPPED: ${mappedCount} / ${totalCount}`,
         20,
         48
       );
 
-      if (state.status === "PLAYING") {
+      if (state.status === "PLAYING" && state.level === 1) {
         const prompts = [
           "STEP 1: Move Left / Right using A / D or Arrow Keys",
           "STEP 2: Press SPACE, W, or Up Arrow to Jump",
@@ -840,14 +841,16 @@
         ctx.font = "700 36px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(
-          "LEVEL 1 COMPLETE",
+          `LEVEL ${state.level} COMPLETE`,
           CONFIG.VIRTUAL_WIDTH / 2,
           CONFIG.VIRTUAL_HEIGHT / 2 - 14
         );
         ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
         ctx.font = "500 16px system-ui, sans-serif";
         ctx.fillText(
-          "All thermal sources mapped! Press ENTER or SPACE to Replay",
+          state.level === 1
+            ? "All thermal sources mapped! Press ENTER or SPACE for Level 2"
+            : "Observatory mapped! Press ENTER or SPACE to Play Again",
           CONFIG.VIRTUAL_WIDTH / 2,
           CONFIG.VIRTUAL_HEIGHT / 2 + 22
         );
