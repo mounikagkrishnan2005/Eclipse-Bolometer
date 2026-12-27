@@ -33,8 +33,12 @@
         animTimer: 0,
       },
       platforms: [
-        // Main observatory floor
-        { x: 0, y: 492, width: 960, height: 48, kind: "floor" },
+        // Main observatory floor with a central chasm bridged by unstable tiles
+        { x: 0, y: 492, width: 340, height: 48, kind: "floor" },
+        { x: 340, y: 492, width: 90, height: 20, kind: "unstable", triggered: false, timer: 2.0, removed: false },
+        { x: 430, y: 492, width: 100, height: 20, kind: "unstable", triggered: false, timer: 2.0, removed: false },
+        { x: 530, y: 492, width: 90, height: 20, kind: "unstable", triggered: false, timer: 2.0, removed: false },
+        { x: 620, y: 492, width: 340, height: 48, kind: "floor" },
         // Solid observatory side walls
         { x: 0, y: 255, width: 24, height: 237, kind: "wall" },
         { x: 936, y: 255, width: 24, height: 237, kind: "wall" },

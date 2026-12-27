@@ -95,6 +95,9 @@
       }
 
       for (const plat of state.platforms) {
+        if (plat.removed) {
+          continue;
+        }
         const overlapX = p.x < plat.x + plat.width && p.x + p.width > plat.x;
         const overlapY = p.y < plat.y + plat.height && p.y + p.height > plat.y;
         if (overlapX && overlapY) {
@@ -112,6 +115,9 @@
       p.onGround = false;
 
       for (const plat of state.platforms) {
+        if (plat.removed) {
+          continue;
+        }
         const overlapX = p.x < plat.x + plat.width && p.x + p.width > plat.x;
         const overlapY = p.y < plat.y + plat.height && p.y + p.height > plat.y;
         if (overlapX && overlapY) {
@@ -119,6 +125,9 @@
             p.y = plat.y - p.height;
             p.vy = 0;
             p.onGround = true;
+            if (plat.kind === "unstable" && !plat.triggered) {
+              plat.triggered = true;
+            }
           } else if (p.vy < 0) {
             p.y = plat.y + plat.height;
             p.vy = 0;
@@ -217,6 +226,24 @@
       b.reading = b.scanning ? Math.min(b.maxReading, liveReading) : 0;
     }
 
+    function updateUnstableTiles(dt) {
+      for (const plat of state.platforms) {
+        if (plat.kind !== "unstable" || !plat.triggered || plat.removed) {
+          continue;
+        }
+        plat.timer -= dt;
+        if (plat.timer <= 0) {
+          plat.timer = 0;
+          plat.removed = true;
+        }
+      }
+    }
+
+    function resetLevel() {
+      state = Eclipsr.createInitialState();
+      state.status = "PLAYING";
+    }
+
     function update(dt) {
       state.elapsedTime += dt;
 
@@ -237,9 +264,16 @@
         return;
       }
 
+      if (input.consumePress("KeyR") || state.player.y > CONFIG.VIRTUAL_HEIGHT + 40) {
+        resetLevel();
+        input.clearFramePresses();
+        return;
+      }
+
       updatePlayer(dt);
       updateBolometer(dt);
       updateHeatSources(dt);
+      updateUnstableTiles(dt);
       input.clearFramePresses();
     }
 
@@ -360,10 +394,39 @@
 
     function renderPlatforms() {
       for (const plat of state.platforms) {
-        ctx.fillStyle = CONFIG.COLORS.PLATFORM_FILL;
-        ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+        if (plat.removed) {
+          continue;
+        }
 
-        if (plat.kind === "floor") {
+        let drawX = plat.x;
+        let drawY = plat.y;
+        if (plat.kind === "unstable" && plat.triggered) {
+          const intensity = 1 + (2 - plat.timer) * 1.5;
+          drawX += (Math.random() - 0.5) * intensity * 2;
+          drawY += (Math.random() - 0.5) * intensity * 1.5;
+        }
+
+        ctx.fillStyle = CONFIG.COLORS.PLATFORM_FILL;
+        ctx.fillRect(drawX, drawY, plat.width, plat.height);
+
+        if (plat.kind === "unstable") {
+          const flash =
+            plat.triggered && Math.floor(state.elapsedTime * 14) % 2 === 0;
+          ctx.fillStyle = flash ? "#ff4d4d" : CONFIG.COLORS.PLATFORM_TRIM;
+          ctx.fillRect(drawX, drawY, plat.width, 3);
+
+          // Warning cracks
+          ctx.strokeStyle = plat.triggered ? "#ff9c38" : "rgba(255, 156, 56, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(drawX + plat.width * 0.25, drawY + 2);
+          ctx.lineTo(drawX + plat.width * 0.32, drawY + plat.height * 0.6);
+          ctx.lineTo(drawX + plat.width * 0.28, drawY + plat.height);
+          ctx.moveTo(drawX + plat.width * 0.68, drawY + 2);
+          ctx.lineTo(drawX + plat.width * 0.62, drawY + plat.height * 0.55);
+          ctx.lineTo(drawX + plat.width * 0.72, drawY + plat.height);
+          ctx.stroke();
+        } else if (plat.kind === "floor") {
           // Tiled observatory floor
           ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
           ctx.fillRect(plat.x, plat.y, plat.width, 3);
