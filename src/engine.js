@@ -84,30 +84,45 @@
       // Gravity
       p.vy = Math.min(p.vy + CONFIG.GRAVITY * dt, cfg.MAX_FALL_SPEED);
 
-      // Horizontal movement & world boundaries
+      // Horizontal movement & solid wall/platform collision
       p.x += p.vx * dt;
-      if (p.x <= 0) {
+      if (p.x < 0) {
         p.x = 0;
         p.vx = 0;
-      } else if (p.x >= CONFIG.VIRTUAL_WIDTH - p.width) {
+      } else if (p.x + p.width > CONFIG.VIRTUAL_WIDTH) {
         p.x = CONFIG.VIRTUAL_WIDTH - p.width;
         p.vx = 0;
       }
 
-      // Vertical movement & platform collisions
-      const prevBottom = p.y + p.height;
+      for (const plat of state.platforms) {
+        const overlapX = p.x < plat.x + plat.width && p.x + p.width > plat.x;
+        const overlapY = p.y < plat.y + plat.height && p.y + p.height > plat.y;
+        if (overlapX && overlapY) {
+          if (p.vx > 0) {
+            p.x = plat.x - p.width;
+          } else if (p.vx < 0) {
+            p.x = plat.x + plat.width;
+          }
+          p.vx = 0;
+        }
+      }
+
+      // Vertical movement, landing detection & ceiling collision
       p.y += p.vy * dt;
       p.onGround = false;
 
       for (const plat of state.platforms) {
-        const withinX = p.x + p.width > plat.x && p.x < plat.x + plat.width;
-        const crossedTop =
-          p.vy >= 0 && prevBottom <= plat.y && p.y + p.height >= plat.y;
-
-        if (withinX && crossedTop) {
-          p.y = plat.y - p.height;
-          p.vy = 0;
-          p.onGround = true;
+        const overlapX = p.x < plat.x + plat.width && p.x + p.width > plat.x;
+        const overlapY = p.y < plat.y + plat.height && p.y + p.height > plat.y;
+        if (overlapX && overlapY) {
+          if (p.vy >= 0) {
+            p.y = plat.y - p.height;
+            p.vy = 0;
+            p.onGround = true;
+          } else if (p.vy < 0) {
+            p.y = plat.y + plat.height;
+            p.vy = 0;
+          }
         }
       }
 
@@ -266,12 +281,37 @@
         ctx.fillStyle = CONFIG.COLORS.PLATFORM_FILL;
         ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
 
-        // Glowing cyan top rail
-        ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
-        ctx.fillRect(plat.x, plat.y, plat.width, 3);
-
-        if (plat.kind === "balcony") {
-          // Metallic underside & orange corner accents
+        if (plat.kind === "floor") {
+          // Tiled observatory floor
+          ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.strokeStyle = "rgba(79, 246, 255, 0.12)";
+          ctx.lineWidth = 1;
+          for (let tx = 48; tx < plat.width; tx += 48) {
+            ctx.beginPath();
+            ctx.moveTo(plat.x + tx, plat.y + 3);
+            ctx.lineTo(plat.x + tx, plat.y + plat.height);
+            ctx.stroke();
+          }
+        } else if (plat.kind === "wall") {
+          // Solid side pillar
+          ctx.fillStyle = "#252c4a";
+          ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+          ctx.fillStyle = CONFIG.COLORS.PLATFORM_TRIM;
+          ctx.fillRect(plat.x, plat.y, plat.width, 4);
+        } else if (plat.kind === "walkway") {
+          // Elevated walkway with cyan rail & posts
+          ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
+          ctx.fillStyle = "rgba(79, 246, 255, 0.35)";
+          for (let px = 16; px < plat.width; px += 44) {
+            ctx.fillRect(plat.x + px, plat.y - 8, 2, 8);
+          }
+          ctx.fillRect(plat.x + 16, plat.y - 8, plat.width - 32, 1.5);
+        } else if (plat.kind === "balcony") {
+          // Metallic balcony with underside beam & orange corner accents
+          ctx.fillStyle = CONFIG.COLORS.PLATFORM_TOP;
+          ctx.fillRect(plat.x, plat.y, plat.width, 3);
           ctx.fillStyle = "#2e375c";
           ctx.fillRect(plat.x, plat.y + plat.height - 3, plat.width, 3);
           ctx.fillStyle = CONFIG.COLORS.PLATFORM_TRIM;

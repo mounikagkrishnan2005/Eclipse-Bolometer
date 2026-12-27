@@ -30,16 +30,19 @@
       platforms: [
         // Main observatory floor
         { x: 0, y: 492, width: 960, height: 48, kind: "floor" },
+        // Solid observatory side walls
+        { x: 0, y: 255, width: 24, height: 237, kind: "wall" },
+        { x: 936, y: 255, width: 24, height: 237, kind: "wall" },
         // Left & right lower metallic balconies
         { x: 40, y: 392, width: 210, height: 16, kind: "balcony" },
         { x: 710, y: 392, width: 210, height: 16, kind: "balcony" },
-        // Central instrument catwalk
-        { x: 350, y: 328, width: 260, height: 16, kind: "balcony" },
+        // Central elevated walkway
+        { x: 350, y: 328, width: 260, height: 16, kind: "walkway" },
         // Upper dome observation balconies
         { x: 110, y: 245, width: 175, height: 14, kind: "balcony" },
         { x: 675, y: 245, width: 175, height: 14, kind: "balcony" },
-        // High zenith bridge
-        { x: 395, y: 178, width: 170, height: 14, kind: "balcony" },
+        // High zenith walkway
+        { x: 395, y: 178, width: 170, height: 14, kind: "walkway" },
       ],
       stars: Array.from({ length: 65 }, (_, i) => ({
         x: (i * 173 + 29) % Eclipsr.CONFIG.VIRTUAL_WIDTH,
