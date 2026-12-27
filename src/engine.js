@@ -255,6 +255,34 @@
       }
     }
 
+    function updateTutorialAndExit() {
+      const p = state.player;
+      const allMapped = state.heatSources.every((hs) => hs.detected);
+
+      if (allMapped) {
+        state.exit.unlocked = true;
+        state.tutorialStep = 4;
+      } else if (state.tutorialStep === 0 && Math.abs(p.vx) > 20) {
+        state.tutorialStep = 1;
+      } else if (state.tutorialStep === 1 && !p.onGround) {
+        state.tutorialStep = 2;
+      } else if (state.tutorialStep === 2 && state.bolometer.scanning) {
+        state.tutorialStep = 3;
+      }
+
+      if (state.exit.unlocked) {
+        const e = state.exit;
+        const overlap =
+          p.x < e.x + e.width &&
+          p.x + p.width > e.x &&
+          p.y < e.y + e.height &&
+          p.y + p.height > e.y;
+        if (overlap) {
+          state.status = "LEVEL_COMPLETE";
+        }
+      }
+    }
+
     function resetLevel() {
       state = Eclipsr.createInitialState();
       state.status = "PLAYING";
@@ -266,6 +294,14 @@
       if (state.status === "TITLE") {
         if (input.consumePress("Enter") || input.consumePress("Space")) {
           state.status = "PLAYING";
+        }
+        input.clearFramePresses();
+        return;
+      }
+
+      if (state.status === "LEVEL_COMPLETE") {
+        if (input.consumePress("Enter") || input.consumePress("Space")) {
+          resetLevel();
         }
         input.clearFramePresses();
         return;
@@ -291,6 +327,7 @@
       updateShadowZones(dt);
       updateHeatSources(dt);
       updateUnstableTiles(dt);
+      updateTutorialAndExit();
       input.clearFramePresses();
     }
 
@@ -594,6 +631,21 @@
       }
     }
 
+    function renderExit() {
+      const e = state.exit;
+      ctx.fillStyle = e.unlocked ? "rgba(79, 246, 255, 0.2)" : "rgba(255, 156, 56, 0.08)";
+      ctx.fillRect(e.x, e.y, e.width, e.height);
+
+      ctx.strokeStyle = e.unlocked ? CONFIG.COLORS.PLAYER_FILL : "#4b557a";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(e.x, e.y, e.width, e.height);
+
+      ctx.fillStyle = e.unlocked ? CONFIG.COLORS.PLAYER_FILL : CONFIG.COLORS.HUD_MUTED;
+      ctx.font = "600 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(e.unlocked ? "EXIT" : "LOCKED", e.x + e.width / 2, e.y - 6);
+    }
+
     function renderHeatSources() {
       for (const hs of state.heatSources) {
         if (hs.reveal <= 0.01) {
@@ -738,6 +790,24 @@
         48
       );
 
+      if (state.status === "PLAYING") {
+        const prompts = [
+          "STEP 1: Move Left / Right using A / D or Arrow Keys",
+          "STEP 2: Press SPACE, W, or Up Arrow to Jump",
+          "STEP 3: Aim with Mouse & hold LEFT CLICK to scan",
+          "STEP 4: Map all 3 hidden heat sources to unlock the Exit",
+          "EXIT UNLOCKED! Walk into the glowing cyan Exit Door",
+        ];
+        ctx.fillStyle = CONFIG.COLORS.ECLIPSE_CORONA;
+        ctx.font = "600 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          prompts[state.tutorialStep] || "",
+          CONFIG.VIRTUAL_WIDTH / 2,
+          28
+        );
+      }
+
       if (state.status === "TITLE") {
         ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
         ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
@@ -763,6 +833,24 @@
         ctx.font = "700 32px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText("PAUSED", CONFIG.VIRTUAL_WIDTH / 2, CONFIG.VIRTUAL_HEIGHT / 2);
+      } else if (state.status === "LEVEL_COMPLETE") {
+        ctx.fillStyle = "rgba(7, 9, 19, 0.7)";
+        ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, CONFIG.VIRTUAL_HEIGHT);
+        ctx.fillStyle = CONFIG.COLORS.PLAYER_FILL;
+        ctx.font = "700 36px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          "LEVEL 1 COMPLETE",
+          CONFIG.VIRTUAL_WIDTH / 2,
+          CONFIG.VIRTUAL_HEIGHT / 2 - 14
+        );
+        ctx.fillStyle = CONFIG.COLORS.HUD_TEXT;
+        ctx.font = "500 16px system-ui, sans-serif";
+        ctx.fillText(
+          "All thermal sources mapped! Press ENTER or SPACE to Replay",
+          CONFIG.VIRTUAL_WIDTH / 2,
+          CONFIG.VIRTUAL_HEIGHT / 2 + 22
+        );
       }
     }
 
@@ -771,6 +859,7 @@
       renderObservatoryBackground();
       renderShadowRegions();
       renderPlatforms();
+      renderExit();
       renderHeatSources();
       renderScanningBeam();
       renderPlayer();
