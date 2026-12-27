@@ -33,6 +33,7 @@
     currentPath: [],
     nodes: [],
     hazards: [],
+    islands: [],
     particles: [],
     pointer: { x: 0, y: 0, active: false },
     toastTimer: 0,
@@ -114,9 +115,35 @@
   function generateMap() {
     state.nodes = [];
     state.hazards = [];
+    state.islands = [];
     const pad = 64;
     const w = Math.max(200, state.width - pad * 2);
     const h = Math.max(160, state.height - pad * 2);
+
+    const islandNames = [
+      'Isle of Astrolabe',
+      'Cape Sextant',
+      'Meridian Atoll',
+      'Sunken Shoals',
+    ];
+    for (let i = 0; i < 4; i++) {
+      const cx = pad + (0.15 + Math.random() * 0.7) * w;
+      const cy = pad + (0.15 + Math.random() * 0.7) * h;
+      const baseR = 26 + Math.random() * 26;
+      const pts = [];
+      const verts = 11;
+      for (let v = 0; v < verts; v++) {
+        const ang = (Math.PI * 2 * v) / verts;
+        const r = baseR * (0.72 + Math.random() * 0.52);
+        pts.push({ x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r });
+      }
+      state.islands.push({
+        cx,
+        cy,
+        points: pts,
+        name: islandNames[i % islandNames.length],
+      });
+    }
 
     for (let i = 0; i < 6; i++) {
       state.nodes.push({
@@ -305,8 +332,34 @@
     }
   }
 
+  function drawSeaChartBackground() {
+    const grad = ctx.createRadialGradient(
+      state.width * 0.5,
+      state.height * 0.45,
+      40,
+      state.width * 0.5,
+      state.height * 0.5,
+      Math.max(state.width, state.height) * 0.75
+    );
+    grad.addColorStop(0, '#163848');
+    grad.addColorStop(0.6, '#10293b');
+    grad.addColorStop(1, '#091724');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, state.width, state.height);
+
+    // Antique double-ruled neatline border with alternating gold/navy ticks
+    const m = 14;
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(m, m, state.width - m * 2, state.height - m * 2);
+    ctx.strokeStyle = 'rgba(242, 229, 198, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(m + 5, m + 5, state.width - (m + 5) * 2, state.height - (m + 5) * 2);
+  }
+
   function drawGrid() {
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    // Fine coordinate grid
+    ctx.strokeStyle = 'rgba(61, 156, 168, 0.12)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 0; x <= state.width; x += GRID_SIZE) {
@@ -318,6 +371,143 @@
       ctx.lineTo(state.width, y);
     }
     ctx.stroke();
+
+    // Major Latitude & Longitude graticule lines with degree labels
+    const latStep = GRID_SIZE * 4;
+    const lonStep = GRID_SIZE * 4;
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(242, 229, 198, 0.55)';
+    ctx.font = '10px Georgia, serif';
+
+    let lonDeg = 60;
+    for (let x = lonStep; x < state.width - 24; x += lonStep) {
+      ctx.beginPath();
+      ctx.moveTo(x, 19);
+      ctx.lineTo(x, state.height - 19);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillText(`${lonDeg}°W`, x, 30);
+      lonDeg -= 15;
+    }
+
+    let latDeg = 45;
+    for (let y = latStep; y < state.height - 24; y += latStep) {
+      ctx.beginPath();
+      ctx.moveTo(19, y);
+      ctx.lineTo(state.width - 19, y);
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.fillText(`${latDeg}°N`, 24, y - 4);
+      latDeg -= 15;
+    }
+  }
+
+  function drawIslands() {
+    for (const isl of state.islands) {
+      // Bathymetric shallow-water halo (ocean teal)
+      ctx.beginPath();
+      isl.points.forEach((p, idx) => {
+        const sx = isl.cx + (p.x - isl.cx) * 1.28;
+        const sy = isl.cy + (p.y - isl.cy) * 1.28;
+        if (idx === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      });
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(42, 123, 136, 0.24)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(74, 163, 168, 0.35)';
+      ctx.setLineDash([3, 4]);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Parchment-beige landmass
+      ctx.beginPath();
+      isl.points.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(229, 210, 167, 0.85)';
+      ctx.fill();
+      ctx.strokeStyle = '#8b6938';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Cartographic island label
+      ctx.fillStyle = 'rgba(242, 229, 198, 0.78)';
+      ctx.font = 'italic 11px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(isl.name, isl.cx, isl.cy + 4);
+    }
+  }
+
+  function drawCompassRose(cx, cy, r) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer brass degree ring
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(212, 166, 74, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(242, 229, 198, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 8-point star (4 cardinal + 4 intercardinal)
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4;
+      const isCardinal = i % 2 === 0;
+      const len = isCardinal ? r * 0.92 : r * 0.62;
+      const wid = isCardinal ? r * 0.16 : r * 0.11;
+
+      ctx.save();
+      ctx.rotate(ang);
+
+      // Left half (parchment)
+      ctx.beginPath();
+      ctx.moveTo(0, -len);
+      ctx.lineTo(-wid, 0);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fillStyle = isCardinal ? '#f2e5c6' : 'rgba(61, 156, 168, 0.75)';
+      ctx.fill();
+
+      // Right half (golden brass)
+      ctx.beginPath();
+      ctx.moveTo(0, -len);
+      ctx.lineTo(wid, 0);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fillStyle = isCardinal ? '#d4a64a' : '#1b4d5c';
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Center brass pin
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#f0c869';
+    ctx.fill();
+
+    // Cardinal labels
+    ctx.fillStyle = '#f0c869';
+    ctx.font = 'bold 11px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', 0, -r - 10);
+    ctx.fillText('S', 0, r + 10);
+    ctx.fillText('E', r + 10, 0);
+    ctx.fillText('W', -r - 10, 0);
+
+    ctx.restore();
   }
 
   function drawPolygons() {
@@ -426,12 +616,15 @@
 
   function render() {
     ctx.clearRect(0, 0, state.width, state.height);
+    drawSeaChartBackground();
     drawGrid();
+    drawIslands();
     drawHazards();
     drawPolygons();
     drawNodes();
     drawCurrentPath();
     drawParticles();
+    drawCompassRose(state.width - 72, state.height - 72, 36);
   }
 
   let lastTime = performance.now();

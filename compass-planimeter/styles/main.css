@@ -1,13 +1,16 @@
 :root {
-  --bg: #0b1320;
-  --panel: #111c2e;
-  --border: #223452;
-  --text: #e6eef8;
-  --muted: #8fa4c4;
-  --accent: #38bdf8;
-  --gold: #f59e0b;
-  --danger: #f43f5e;
-  --success: #10b981;
+  --bg: #0c1b2a;
+  --panel: #102436;
+  --panel-alt: #16324a;
+  --border: #9c7429;
+  --text: #f2e5c6;
+  --muted: #b8a98a;
+  --accent: #3d9ca8;
+  --gold: #d4a64a;
+  --gold-bright: #f0c869;
+  --parchment: #e5d2a7;
+  --danger: #d9534f;
+  --success: #2a9d8f;
 }
 
 * {
@@ -23,7 +26,7 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: Georgia, "Times New Roman", serif;
   user-select: none;
   -webkit-user-select: none;
 }
