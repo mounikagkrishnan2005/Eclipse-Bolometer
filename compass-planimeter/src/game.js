@@ -37,6 +37,7 @@
     currentPath: [],
     nodes: [],
     hazards: [],
+    storms: [],
     islands: [],
     gridCols: 0,
     gridRows: 0,
@@ -211,6 +212,22 @@
         x: pad + Math.random() * w,
         y: pad + Math.random() * h,
         radius: 26 + Math.random() * 14,
+      });
+    }
+
+    state.storms = [];
+    for (let i = 0; i < 2; i++) {
+      state.storms.push({
+        baseX: pad + (0.25 + i * 0.5) * w,
+        baseY: pad + 0.5 * h,
+        x: pad + (0.25 + i * 0.5) * w,
+        y: pad + 0.5 * h,
+        ampX: 70 + i * 20,
+        ampY: 55 + i * 15,
+        freq: 0.45 + i * 0.15,
+        phase: i * Math.PI,
+        radius: 42,
+        spin: 0,
       });
     }
 
@@ -447,6 +464,10 @@
 
     // Boundary wheel tracing: capture mouse movement into coordinate points
     if (state.planimeter.active && state.status === 'playing') {
+      if (state.planimeter.stormBlocked) {
+        showToast('Declination Storm! Tracing blocked.');
+        return;
+      }
       if (state.currentPath.length === 0) {
         state.currentPath.push(pt);
       } else {
@@ -486,6 +507,13 @@
     const targetTemp = cl.phase === 'expansion' ? 31.5 : 11.5;
     cl.scale += (targetScale - cl.scale) * Math.min(1, dt * 0.45);
     cl.temperature += (targetTemp - cl.temperature) * Math.min(1, dt * 0.6);
+
+    // Update dynamic declination storms (predictable sinusoidal orbits)
+    for (const st of state.storms) {
+      st.x = st.baseX + Math.sin(state.time * st.freq + st.phase) * st.ampX;
+      st.y = st.baseY + Math.cos(state.time * st.freq * 0.8 + st.phase) * st.ampY;
+      st.spin += dt * 2.2;
+    }
 
     // Update azimuth-needle planimeter position (WASD/Arrows), rotation, wheel spin, and collision
     const pm = state.planimeter;
@@ -534,7 +562,16 @@
     const hitsHazard = state.hazards.some(
       (hz) => distance({ x: tipX, y: tipY }, hz) <= hz.radius || distance(pm, hz) <= hz.radius
     );
-    pm.colliding = outOfBounds || hitsHazard;
+    const hitsStorm = state.storms.some(
+      (st) => distance({ x: tipX, y: tipY }, st) <= st.radius || distance(pm, st) <= st.radius
+    );
+    pm.stormBlocked = hitsStorm;
+    if (hitsStorm) {
+      pm.vx *= 0.25;
+      pm.vy *= 0.25;
+      pm.angle += Math.sin(state.time * 14) * 0.12;
+    }
+    pm.colliding = outOfBounds || hitsHazard || hitsStorm;
 
     if (state.toastTimer > 0) {
       state.toastTimer -= dt;
@@ -1046,6 +1083,50 @@
     );
   }
 
+  function drawStorms() {
+    for (const st of state.storms) {
+      // Predictable orbital path hint
+      ctx.beginPath();
+      ctx.ellipse(st.baseX, st.baseY, st.ampX, st.ampY, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(217, 83, 79, 0.18)';
+      ctx.setLineDash([4, 6]);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Swirling atmospheric zone
+      ctx.save();
+      ctx.translate(st.x, st.y);
+      ctx.rotate(st.spin);
+
+      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, st.radius);
+      grad.addColorStop(0, 'rgba(217, 83, 79, 0.32)');
+      grad.addColorStop(0.7, 'rgba(27, 77, 92, 0.25)');
+      grad.addColorStop(1, 'rgba(217, 83, 79, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, st.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating spiral arms
+      ctx.strokeStyle = 'rgba(240, 200, 105, 0.55)';
+      ctx.lineWidth = 1.5;
+      for (let a = 0; a < 3; a++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(st.radius * 0.35, 0, st.radius * 0.45, 0, Math.PI * 0.85);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Visual warning indicator
+      ctx.fillStyle = '#f0c869';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠ STORM', st.x, st.y - st.radius - 6);
+    }
+  }
+
   function render() {
     ctx.clearRect(0, 0, state.width, state.height);
     drawSeaChartBackground();
@@ -1053,6 +1134,7 @@
     drawTerritoryGrid();
     drawIslands();
     drawHazards();
+    drawStorms();
     drawPolygons();
     drawNodes();
     drawCurrentPath();
