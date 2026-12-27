@@ -74,6 +74,7 @@
         p.onGround = false;
         p.coyoteTimer = 0;
         p.jumpBufferTimer = 0;
+        Eclipsr.audio.playJump();
       }
 
       // Variable jump height when releasing jump early
@@ -111,6 +112,7 @@
       }
 
       // Vertical movement, landing detection & ceiling collision
+      const wasOnGround = p.onGround;
       p.y += p.vy * dt;
       p.onGround = false;
 
@@ -125,8 +127,12 @@
             p.y = plat.y - p.height;
             p.vy = 0;
             p.onGround = true;
+            if (!wasOnGround) {
+              Eclipsr.audio.playLand();
+            }
             if (plat.kind === "unstable" && !plat.triggered) {
               plat.triggered = true;
+              Eclipsr.audio.playUnstableWarn();
             }
           } else if (p.vy < 0) {
             p.y = plat.y + plat.height;
@@ -154,6 +160,7 @@
 
       b.aimAngle = Math.atan2(input.mouse.y - originY, input.mouse.x - originX);
       b.scanning = input.mouse.down;
+      Eclipsr.audio.setScanning(b.scanning && state.status === "PLAYING");
 
       // Face toward the mouse cursor when aiming/scanning
       if (Math.abs(input.mouse.x - originX) > 4) {
@@ -264,6 +271,7 @@
             state.feedbackTimer = 2.0;
             spawnParticles(hs.x, hs.y, "#4ff6ff", 14, 110, 60);
             state.shockwaves.push({ x: hs.x, y: hs.y, radius: hs.radius, life: 0.45, maxLife: 0.45 });
+            Eclipsr.audio.playDetect();
           }
         } else if (!hs.detected) {
           hs.reveal = Math.max(0, hs.reveal - 0.25 * dt);
@@ -299,6 +307,7 @@
           plat.timer = 0;
           plat.removed = true;
           spawnParticles(plat.x + plat.width / 2, plat.y + 8, "#ff9c38", 12, 95, 320);
+          Eclipsr.audio.playCollapse();
         }
       }
     }
@@ -327,6 +336,8 @@
           p.y + p.height > e.y;
         if (overlap) {
           Eclipsr.levels.unlockNextLevel(state.level);
+          Eclipsr.audio.setScanning(false);
+          Eclipsr.audio.playLevelComplete();
           if (state.level === 1) {
             state.status = "LEVEL_COMPLETE";
             showStatusOverlay(
@@ -416,6 +427,8 @@
 
       if (state.player.y > CONFIG.VIRTUAL_HEIGHT + 40) {
         state.status = "GAME_OVER";
+        Eclipsr.audio.setScanning(false);
+        Eclipsr.audio.playGameOver();
         showStatusOverlay(
           "SIGNAL LOST",
           "GAME OVER",

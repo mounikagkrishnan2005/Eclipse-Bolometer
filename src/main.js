@@ -73,6 +73,23 @@
       showPanel(menuMain);
       engine.showMainMenu();
     });
+
+    const btnMute = document.getElementById("btn-mute");
+    const syncMuteIcon = () => {
+      btnMute.textContent = Eclipsr.audio.isMuted() ? "🔇" : "🔊";
+    };
+    btnMute.addEventListener("click", () => {
+      Eclipsr.audio.ensureContext();
+      Eclipsr.audio.toggleMute();
+      syncMuteIcon();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "KeyM") {
+        Eclipsr.audio.ensureContext();
+        Eclipsr.audio.toggleMute();
+        syncMuteIcon();
+      }
+    });
   }
 
   if (document.readyState === "loading") {
