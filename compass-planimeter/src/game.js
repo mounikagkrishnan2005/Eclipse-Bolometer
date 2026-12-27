@@ -26,6 +26,9 @@
     dpr: 1,
     area: 0,
     targetArea: 1200,
+    level: 1,
+    levelTargetCells: 4.0,
+    toleranceCells: 1.0,
     maxInk: 1400,
     ink: 1400,
     turn: 1,
@@ -301,6 +304,17 @@
 
     state.ink -= closingCost;
     const gridUnits = Math.round((rawArea / (CELL_SIZE * CELL_SIZE)) * 100) / 100;
+    const diff = Math.abs(gridUnits - state.levelTargetCells);
+    if (diff > state.toleranceCells) {
+      state.currentPath = [];
+      state.turn += 1;
+      syncHUD();
+      showToast(
+        `Off target: ${gridUnits} cells (Need ${state.levelTargetCells.toFixed(1)} ±${state.toleranceCells}). 0 pts.`
+      );
+      return;
+    }
+
     let surveyArea = Math.round(rawArea * AREA_SCALE);
 
     // Check hazard overlap
@@ -339,6 +353,11 @@
     });
     state.currentPath = [];
     state.turn += 1;
+    state.level += 1;
+    state.levelTargetCells = 2 + state.level * 2;
+    showToast(
+      `Exact match! ${gridUnits} cells. +${totalGain} pts! Next target: ${state.levelTargetCells.toFixed(1)} cells`
+    );
 
     if (state.area >= state.targetArea) {
       state.status = 'won';
