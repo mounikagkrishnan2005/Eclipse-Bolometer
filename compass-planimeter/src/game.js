@@ -441,6 +441,8 @@
     );
     if (state.objectiveIndex >= state.levelObjectives.length) {
       state.exitUnlocked = true;
+      const cen = polygonCentroid(pts);
+      spawnParticles(cen.x, cen.y, '#f0c869', 26);
       showOutcomeScreen(state.level >= 2 ? 'final_victory' : 'level_complete');
     } else if (state.turn > state.maxTurns || state.ink < 20) {
       showOutcomeScreen('gameover');
@@ -583,6 +585,19 @@
       st.x = st.baseX + Math.sin(state.time * st.freq + st.phase) * st.ampX;
       st.y = st.baseY + Math.cos(state.time * st.freq * 0.8 + st.phase) * st.ampY;
       st.spin += dt * 2.2;
+      if (Math.random() < 0.35) {
+        const ang = Math.random() * Math.PI * 2;
+        const r = Math.random() * st.radius * 0.85;
+        state.particles.push({
+          x: st.x + Math.cos(ang) * r,
+          y: st.y + Math.sin(ang) * r,
+          vx: Math.cos(ang + 1.4) * 28,
+          vy: Math.sin(ang + 1.4) * 28,
+          life: 0.45,
+          maxLife: 0.45,
+          color: Math.random() < 0.5 ? '#d9534f' : '#f0c869',
+        });
+      }
     }
 
     // Update azimuth-needle planimeter position (WASD/Arrows), rotation, wheel spin, and collision
@@ -677,6 +692,19 @@
     grad.addColorStop(1, '#091724');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, state.width, state.height);
+
+    // Subtle animated ocean wave crests
+    ctx.strokeStyle = 'rgba(61, 156, 168, 0.14)';
+    ctx.lineWidth = 1;
+    for (let wy = 48; wy < state.height - 32; wy += 72) {
+      ctx.beginPath();
+      for (let wx = 24; wx < state.width - 24; wx += 28) {
+        const offset = Math.sin(wx * 0.03 + state.time * 1.4 + wy * 0.05) * 3;
+        if (wx === 24) ctx.moveTo(wx, wy + offset);
+        else ctx.lineTo(wx, wy + offset);
+      }
+      ctx.stroke();
+    }
 
     // Antique double-ruled neatline border with alternating gold/navy ticks
     const m = 14;
@@ -870,9 +898,13 @@
         : 'rgba(16, 185, 129, 0.18)';
       ctx.fill();
 
+      ctx.save();
+      ctx.shadowColor = poly.hazard ? '#d9534f' : '#2a9d8f';
+      ctx.shadowBlur = 10;
       ctx.strokeStyle = poly.hazard ? '#f43f5e' : '#10b981';
       ctx.lineWidth = 2;
       ctx.stroke();
+      ctx.restore();
 
       ctx.fillStyle = '#e6eef8';
       ctx.font = '600 12px system-ui, sans-serif';
