@@ -16,6 +16,7 @@
   };
 
   const GRID_SIZE = 32;
+  const CELL_SIZE = 48;
   const SNAP_RADIUS = 16;
   const AREA_SCALE = 0.05; // Converts pixel^2 to survey units
 
@@ -34,6 +35,10 @@
     nodes: [],
     hazards: [],
     islands: [],
+    gridCols: 0,
+    gridRows: 0,
+    gridCells: [],
+    hoveredCell: null,
     particles: [],
     pointer: { x: 0, y: 0, active: false },
     toastTimer: 0,
@@ -162,6 +167,44 @@
         radius: 26 + Math.random() * 14,
       });
     }
+
+    buildTerritoryGrid();
+  }
+
+  function buildTerritoryGrid() {
+    state.gridCols = Math.max(1, Math.floor(state.width / CELL_SIZE));
+    state.gridRows = Math.max(1, Math.floor(state.height / CELL_SIZE));
+    state.gridCells = [];
+
+    for (let row = 0; row < state.gridRows; row++) {
+      const latFactor = 1 - row / Math.max(1, state.gridRows - 1);
+      for (let col = 0; col < state.gridCols; col++) {
+        const x = col * CELL_SIZE;
+        const y = row * CELL_SIZE;
+        const cx = x + CELL_SIZE * 0.5;
+        const cy = y + CELL_SIZE * 0.5;
+
+        const nearHazard = state.hazards.some(
+          (hz) => distance({ x: cx, y: cy }, hz) <= hz.radius + CELL_SIZE * 0.25
+        );
+        const temperature = Math.round((4 + latFactor * 24 + (Math.random() * 6 - 3)) * 10) / 10;
+        const expansionValue = Math.round((1.0 + latFactor * 0.5 + Math.random() * 0.3) * 100) / 100;
+        const contractionValue = Math.round((0.1 + (nearHazard ? 0.35 : Math.random() * 0.2)) * 100) / 100;
+
+        state.gridCells.push({
+          col,
+          row,
+          x,
+          y,
+          size: CELL_SIZE,
+          ownership: nearHazard ? 'hazard' : 'neutral',
+          temperature,
+          expansionValue,
+          contractionValue,
+          stormAccessible: !nearHazard,
+        });
+      }
+    }
   }
 
   function resetGame() {
@@ -220,6 +263,14 @@
         node.captured = true;
         bonus += node.bonus;
         spawnParticles(node.x, node.y, '#f59e0b', 18);
+      }
+    }
+
+    // Claim territory grid cells inside polygon
+    for (const cell of state.gridCells) {
+      const center = { x: cell.x + cell.size * 0.5, y: cell.y + cell.size * 0.5 };
+      if (cell.stormAccessible && pointInPolygon(center, pts)) {
+        cell.ownership = 'player';
       }
     }
 
@@ -307,6 +358,10 @@
     state.pointer.x = pt.x;
     state.pointer.y = pt.y;
     state.pointer.active = true;
+    const col = Math.floor(pt.x / CELL_SIZE);
+    const row = Math.floor(pt.y / CELL_SIZE);
+    state.hoveredCell =
+      state.gridCells.find((c) => c.col === col && c.row === row) || null;
   }
 
   function update(dt) {
@@ -614,10 +669,43 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawTerritoryGrid() {
+    ctx.lineWidth = 1;
+    for (const cell of state.gridCells) {
+      if (cell.ownership === 'player') {
+        ctx.fillStyle = 'rgba(42, 157, 143, 0.16)';
+        ctx.fillRect(cell.x, cell.y, cell.size, cell.size);
+      } else if (!cell.stormAccessible) {
+        ctx.fillStyle = 'rgba(217, 83, 79, 0.10)';
+        ctx.fillRect(cell.x, cell.y, cell.size, cell.size);
+      }
+
+      ctx.strokeStyle =
+        cell === state.hoveredCell
+          ? 'rgba(240, 200, 105, 0.75)'
+          : 'rgba(212, 166, 74, 0.14)';
+      ctx.strokeRect(cell.x, cell.y, cell.size, cell.size);
+    }
+
+    if (state.hoveredCell) {
+      const c = state.hoveredCell;
+      const label = `[${c.col},${c.row}] ${c.ownership.toUpperCase()} | ${c.temperature}°C | Exp:${c.expansionValue} Con:${c.contractionValue} | ${c.stormAccessible ? 'Clear' : 'Storm-Blocked'}`;
+      ctx.fillStyle = 'rgba(12, 27, 42, 0.86)';
+      ctx.fillRect(20, state.height - 44, Math.min(state.width - 40, 410), 24);
+      ctx.strokeStyle = 'rgba(212, 166, 74, 0.6)';
+      ctx.strokeRect(20, state.height - 44, Math.min(state.width - 40, 410), 24);
+      ctx.fillStyle = '#f2e5c6';
+      ctx.font = '11px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(label, 28, state.height - 28);
+    }
+  }
+
   function render() {
     ctx.clearRect(0, 0, state.width, state.height);
     drawSeaChartBackground();
     drawGrid();
+    drawTerritoryGrid();
     drawIslands();
     drawHazards();
     drawPolygons();
